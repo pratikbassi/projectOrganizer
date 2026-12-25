@@ -96,8 +96,23 @@ bin/setup
 
 Then open http://localhost:3000. After the first run, start the app with `bin/dev`.
 
-Run all checks and tests with `bin/ci`.
+In development, emails aren't delivered. Read them at http://localhost:3000/letter_opener.
+
+Run all checks and tests with `bin/ci`. Browser tests run separately with `bin/rails test:system`. On WSL they need one extra package: `sudo apt install libasound2t64`.
+
+## Email in Production
+
+The app sends sign-up, invitation and password reset emails through any provider that supports SMTP. Set these environment variables:
+
+| Variable        | Example                                      |
+| --------------- | -------------------------------------------- |
+| `APP_HOST`      | `projects.example.com`                       |
+| `MAIL_FROM`     | `Project Organizer <no-reply@example.com>`   |
+| `SMTP_ADDRESS`  | `smtp.example.com`                           |
+| `SMTP_PORT`     | `587` (the default)                          |
+| `SMTP_USERNAME` | From your provider                           |
+| `SMTP_PASSWORD` | From your provider                           |
 
 ## Status
 
-The application skeleton is in place. Phase 1 features have not been started.
+Phase 1 is in progress. Accounts, teams, email invitations and live updates are done. Projects are next.

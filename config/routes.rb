@@ -1,13 +1,35 @@
 Rails.application.routes.draw do
-  # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
-
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
   # Can be used by load balancers and uptime monitors to verify that the app is live.
   get "up" => "rails/health#show", as: :rails_health_check
 
-  # Render dynamic PWA files from app/views/pwa/* (remember to link manifest in application.html.erb)
-  # get "manifest" => "rails/pwa#manifest", as: :pwa_manifest
-  # get "service-worker" => "rails/pwa#service_worker", as: :pwa_service_worker
+  # Shows the emails sent in development.
+  mount LetterOpenerWeb::Engine, at: "/letter_opener" if Rails.env.development?
 
+  namespace :api, defaults: { format: :json } do
+    resource :session, only: %i[ show create destroy ]
+    resource :sign_up_request, only: :create
+    resource :sign_up, only: %i[ show create ]
+    resource :password_reset, only: %i[ create update ]
+    resource :invitation_acceptance, only: %i[ show create ]
+
+    resources :teams, only: :create do
+      scope module: :teams do
+        resources :memberships, only: %i[ index update destroy ]
+        resources :invitations, only: %i[ index create destroy ] do
+          post :resend, on: :member
+        end
+      end
+    end
+  end
+
+  # React renders every page. The named ones are linked from emails.
   root "home#index"
+  get "sign-in", to: "home#index", as: :sign_in
+  get "sign-up/complete", to: "home#index", as: :complete_sign_up
+  get "reset-password", to: "home#index", as: :reset_password
+  get "invitations/accept", to: "home#index", as: :accept_invitation
+  get "*path", to: "home#index", format: false, constraints: ->(request) {
+    !request.path.start_with?("/api/", "/rails/") && File.extname(request.path).empty?
+  }
 end

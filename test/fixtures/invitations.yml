@@ -1,0 +1,6 @@
+newcomer:
+  team: platform
+  invited_by: olivia
+  email_address: newcomer@example.com
+  role: member
+  sent_at: <%= 1.hour.ago.to_fs(:db) %>

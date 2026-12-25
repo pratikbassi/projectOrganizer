@@ -1,0 +1,201 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:root {
+  --text: #1d2433;
+  --muted: #5b6475;
+  --border: #c9cfda;
+  --surface: #fff;
+  --background: #f4f6f9;
+  --accent: #2456c7;
+  --error: #b3261e;
+
+  color: var(--text);
+  background: var(--background);
+  font: 16px/1.5 system-ui, sans-serif;
+}
+
+body,
+h1,
+h2 {
+  margin: 0;
+}
+
+h1 {
+  font-size: 1.5rem;
+}
+
+h2 {
+  font-size: 1.125rem;
+}
+
+a {
+  color: var(--accent);
+}
+
+.brand {
+  margin: 0;
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.error {
+  color: var(--error);
+}
+
+.card,
+section {
+  padding: 1.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.card {
+  max-width: 26rem;
+  margin: 10vh auto 0;
+}
+
+.page {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 52rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+.top-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.75rem 1.5rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.top-bar nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.top-bar .active {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.account {
+  margin-left: auto;
+}
+
+.form {
+  display: grid;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.form p {
+  margin: 0;
+}
+
+.form.inline {
+  grid-template-columns: 1fr auto auto;
+  align-items: start;
+}
+
+.form.inline > button {
+  margin-top: 1.75rem;
+}
+
+.form.inline > .error {
+  grid-column: 1 / -1;
+  order: 1;
+}
+
+.field {
+  display: grid;
+  gap: 0.25rem;
+}
+
+input,
+select,
+button {
+  min-height: 2.5rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: inherit;
+  background: var(--surface);
+  font: inherit;
+}
+
+input[readonly] {
+  background: var(--background);
+}
+
+input[aria-invalid='true'] {
+  border-color: var(--error);
+}
+
+button {
+  border-color: var(--accent);
+  color: #fff;
+  background: var(--accent);
+  cursor: pointer;
+}
+
+button.secondary {
+  border-color: var(--border);
+  color: var(--text);
+  background: var(--surface);
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.list {
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.person {
+  display: grid;
+  flex: 1 1 14rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 40rem) {
+  .form.inline {
+    grid-template-columns: 1fr;
+  }
+
+  .form.inline > button {
+    margin-top: 0;
+  }
+}
