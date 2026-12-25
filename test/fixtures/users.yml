@@ -1,0 +1,17 @@
+<% password_digest = BCrypt::Password.create("correct-horse", cost: BCrypt::Engine::MIN_COST) %>
+
+olivia:
+  name: Olivia Owner
+  email_address: olivia@example.com
+  password_digest: <%= password_digest %>
+
+marcus:
+  name: Marcus Member
+  email_address: marcus@example.com
+  password_digest: <%= password_digest %>
+
+# Belongs to a different team.
+rita:
+  name: Rita Rival
+  email_address: rita@example.com
+  password_digest: <%= password_digest %>

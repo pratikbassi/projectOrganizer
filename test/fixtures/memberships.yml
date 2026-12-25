@@ -1,0 +1,14 @@
+olivia_platform:
+  team: platform
+  user: olivia
+  role: owner
+
+marcus_platform:
+  team: platform
+  user: marcus
+  role: member
+
+rita_rivals:
+  team: rivals
+  user: rita
+  role: owner

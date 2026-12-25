@@ -1,12 +1,10 @@
 # Handoff
 
-Last updated: December 24, 2026
+Last updated: December 25, 2026
 
 ## Where things stand
 
-The Rails + React skeleton is set up at `C:\workspace\projectOrganizer` (`/mnt/c/workspace/projectOrganizer` in WSL). No Phase 1 features have been started. The root page is a placeholder that shows a "Project Organizer" heading.
-
-The skeleton is the first commit on `main`.
+The Rails + React skeleton is set up at `C:\workspace\projectOrganizer` (`/mnt/c/workspace/projectOrganizer` in WSL). Phase 1, step 1 (accounts and teams) is built on the `accounts-and-teams` branch.
 
 An older copy may still exist in WSL at `~/projectOrganizer`. It is out of date, so work from this folder.
 
@@ -23,16 +21,20 @@ bin/dev
 
 Then open http://localhost:3000. Your WSL defaults are still Ruby 3.4.7 and Node 25, so select the versions in each new shell.
 
-## Verified
+## Phase 1 steps
 
-- `bin/ci` passed: setup, Ruby lint, TypeScript, gem audit, Brakeman, the one Rails test, and seeds.
-- The production Vite build succeeded.
-- `bin/dev` serves Rails on port 3000, and the heading renders in Chrome.
-- Frontend hot reload works from `/mnt/c`. `bin/dev` turns on polling there, because file change events don't arrive.
+1. Accounts and teams: email sign-up, sign-in, password reset, email invitations, roles, live updates. **Done.**
+2. Projects: create, edit and archive.
+3. Board and tickets.
+4. Drag and drop.
+5. Custom columns.
+6. Comments.
+7. Search and filters.
 
 ## Not verified
 
-- **The GitHub Actions workflow.** Check its first run on GitHub. Node setup and a typecheck job were added to the Rails default.
+- **Sending real email.** No provider has been chosen. The settings are in `README.md`.
+- **Live updates in production.** They use Solid Cable there, and an in-process adapter in development and tests.
 
 ## Decisions
 
@@ -45,6 +47,10 @@ Then open http://localhost:3000. Your WSL defaults are still Ruby 3.4.7 and Node
 | Node 24 LTS | Node 25 is not an LTS release | Differs from the WSL default |
 | Removed `image_processing` | Unused, and the version Rails selected has critical advisories | Needed again if image resizing is added |
 | Skipped Hotwire, Jbuilder, Action Mailbox, Action Text, Docker, and Kamal | Not needed yet | Deployment is still undecided |
+| Accounts are created only after an email address is confirmed | Nobody can register someone else's address | Sign-up takes two steps |
+| Live updates say what changed, and the browser refetches it | Small messages, and permissions are checked in one place | One extra request per open page for each change |
+| Test fixtures load in a fixed order | Tests run without a PostgreSQL superuser | New fixture tables must be added to `test/test_helper.rb` |
+| System tests use Firefox | Capybara 3.40 can't reset sessions in Chrome 159 | Chrome isn't tested automatically |
 
 ## Changes to the WSL environment
 
@@ -52,6 +58,6 @@ Then open http://localhost:3000. Your WSL defaults are still Ruby 3.4.7 and Node
 - Rails 8.1.4.1 also installed under Ruby 3.4.7.
 - `foreman` installed under Ruby 3.4.13. `bin/dev` uses it to run both servers.
 
-## After that
+## Next
 
-Start Phase 1 from the roadmap in `README.md`. Teams and projects are a sensible first step, because every project belongs to a team and boards and tickets build on both.
+Start step 2, projects. New team data should include `BroadcastsTeamChanges` to update live, and new team controllers should inherit from `Api::Teams::BaseController`, which hides other teams' data.
