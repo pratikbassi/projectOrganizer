@@ -1,0 +1,13 @@
+website:
+  team: platform
+  name: Website
+  description: The public site
+
+retired:
+  team: platform
+  name: Retired
+  archived_at: <%= 1.day.ago.to_fs(:db) %>
+
+secret:
+  team: rivals
+  name: Secret

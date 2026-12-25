@@ -19,6 +19,13 @@ Rails.application.routes.draw do
         resources :invitations, only: %i[ index create destroy ] do
           post :resend, on: :member
         end
+        resources :projects, only: %i[ index show create update ] do
+          member do
+            post :archive
+            post :restore
+          end
+          resources :tickets, only: %i[ index show create update destroy ]
+        end
       end
     end
   end

@@ -1,0 +1,19 @@
+homepage:
+  project: website
+  column: website_todo
+  assignee: marcus
+  title: Redesign the homepage
+  description: Start with the header
+  priority: high
+  due_on: 2027-01-15
+
+old_work:
+  project: retired
+  column: retired_todo
+  title: Old work
+
+secret_plan:
+  project: secret
+  column: secret_todo
+  assignee: rita
+  title: Secret plan

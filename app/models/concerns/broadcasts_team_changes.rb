@@ -4,6 +4,11 @@ module BroadcastsTeamChanges
   extend ActiveSupport::Concern
 
   included do
-    after_commit { TeamChannel.broadcast_to(team, { changed: model_name.plural }) }
+    after_commit { TeamChannel.broadcast_to(team, team_change) }
   end
+
+  private
+    def team_change
+      { changed: model_name.plural }
+    end
 end

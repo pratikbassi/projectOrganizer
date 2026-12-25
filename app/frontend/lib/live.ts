@@ -27,8 +27,8 @@ export function useLiveTeam(teamId: number) {
         // The server also closes the connection when someone signs out or leaves the team.
         disconnected: refreshSession,
         rejected: refreshSession,
-        received({ changed }: { changed: TeamList }) {
-          queryClient.invalidateQueries({ queryKey: teamKey(teamId, changed) })
+        received({ changed, project_id }: { changed: TeamList; project_id?: number }) {
+          queryClient.invalidateQueries({ queryKey: teamKey(teamId, changed, ...(project_id ? [project_id] : [])) })
           if (changed === 'memberships') refreshSession()
         },
       },

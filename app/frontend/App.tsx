@@ -2,11 +2,13 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Link, Route, Routes } from 'react-router'
 import { Card } from '@/components/Card'
 import { SignedInLayout } from '@/components/SignedInLayout'
+import { TeamLayout } from '@/components/TeamLayout'
 import { queryClient } from '@/lib/queryClient'
 import { AcceptInvitation } from '@/pages/AcceptInvitation'
 import { CompleteSignUp } from '@/pages/CompleteSignUp'
 import { ForgotPassword, SignUp } from '@/pages/EmailLinkRequest'
 import { Home } from '@/pages/Home'
+import { ProjectPage } from '@/pages/ProjectPage'
 import { ResetPassword } from '@/pages/ResetPassword'
 import { SignIn } from '@/pages/SignIn'
 import { TeamPage } from '@/pages/TeamPage'
@@ -18,7 +20,10 @@ export function App() {
         <Routes>
           <Route element={<SignedInLayout />}>
             <Route index element={<Home />} />
-            <Route path="teams/:teamId" element={<TeamPage />} />
+            <Route path="teams/:teamId" element={<TeamLayout />}>
+              <Route index element={<TeamPage />} />
+              <Route path="projects/:projectId" element={<ProjectPage />} />
+            </Route>
           </Route>
           <Route path="sign-in" element={<SignIn />} />
           <Route path="sign-up" element={<SignUp />} />

@@ -10,9 +10,18 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_25_090820) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_25_093500) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "columns", force: :cascade do |t|
+    t.bigint "project_id", null: false
+    t.string "name", null: false
+    t.integer "position", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["project_id", "position"], name: "index_columns_on_project_id_and_position"
+  end
 
   create_table "invitations", force: :cascade do |t|
     t.bigint "team_id", null: false
@@ -36,6 +45,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_090820) do
     t.index ["user_id"], name: "index_memberships_on_user_id"
   end
 
+  create_table "projects", force: :cascade do |t|
+    t.bigint "team_id", null: false
+    t.string "name", null: false
+    t.text "description", default: "", null: false
+    t.datetime "archived_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["team_id", "archived_at"], name: "index_projects_on_team_id_and_archived_at"
+  end
+
   create_table "sessions", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.string "ip_address"
@@ -52,6 +71,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_090820) do
     t.datetime "updated_at", null: false
   end
 
+  create_table "tickets", force: :cascade do |t|
+    t.bigint "project_id", null: false
+    t.bigint "column_id", null: false
+    t.bigint "assignee_id"
+    t.string "title", null: false
+    t.text "description", default: "", null: false
+    t.string "priority", default: "medium", null: false
+    t.date "due_on"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["assignee_id"], name: "index_tickets_on_assignee_id"
+    t.index ["column_id"], name: "index_tickets_on_column_id"
+    t.index ["project_id", "id"], name: "index_tickets_on_project_id_and_id"
+  end
+
   create_table "users", force: :cascade do |t|
     t.string "name", null: false
     t.string "email_address", null: false
@@ -61,9 +95,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_090820) do
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
   end
 
+  add_foreign_key "columns", "projects"
   add_foreign_key "invitations", "teams"
   add_foreign_key "invitations", "users", column: "invited_by_id"
   add_foreign_key "memberships", "teams"
   add_foreign_key "memberships", "users"
+  add_foreign_key "projects", "teams"
   add_foreign_key "sessions", "users"
+  add_foreign_key "tickets", "columns"
+  add_foreign_key "tickets", "projects"
+  add_foreign_key "tickets", "users", column: "assignee_id", on_delete: :nullify
 end

@@ -1,26 +1,18 @@
-import { Navigate, useParams } from 'react-router'
 import { ErrorMessage, Field, Form } from '@/components/Form'
+import { Projects } from '@/components/Projects'
 import { QueryState } from '@/components/QueryState'
+import { useTeamContext } from '@/components/TeamLayout'
 import { api } from '@/lib/api'
-import { useLiveTeam } from '@/lib/live'
-import { useSession, type Role, type Team, type User } from '@/lib/session'
+import type { Role, Team, User } from '@/lib/session'
 import { useInvitations, useMemberships, useTeamMutation, type Membership } from '@/lib/teams'
 
 export function TeamPage() {
-  const teamId = Number(useParams().teamId)
-  const { data: session } = useSession()
-  const team = session?.teams.find(({ id }) => id === teamId)
-
-  if (!session?.user || !team) return <Navigate to="/" replace />
-  return <TeamDetails key={team.id} team={team} user={session.user} />
-}
-
-function TeamDetails({ team, user }: { team: Team; user: User }) {
-  useLiveTeam(team.id)
+  const { team, user } = useTeamContext()
 
   return (
     <>
       <h1>{team.name}</h1>
+      <Projects teamId={team.id} />
       <Members team={team} user={user} />
       {team.role === 'owner' && <Invitations team={team} />}
     </>

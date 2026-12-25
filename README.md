@@ -41,10 +41,10 @@ The initial release. One team can plan and track its work from start to finish.
 - [x] Belong to a team, with owner and member roles
 - [x] Invite people to a team by email
 - [x] See teammates' changes live, without reloading (every feature below will do this too)
-- [ ] Create, edit, and archive projects
-- [ ] View each project as a kanban board
-- [ ] Create, edit, and delete tickets
-- [ ] Give tickets a title, description, assignee, priority, and due date
+- [x] Create, edit, and archive projects
+- [x] View each project as a kanban board
+- [x] Create, edit, and delete tickets
+- [x] Give tickets a title, description, assignee, priority, and due date
 - [ ] Drag tickets between columns and reorder them within a column
 - [ ] Customize a board's columns
 - [ ] Comment on tickets
@@ -133,4 +133,4 @@ The app sends sign-up, invitation and password reset emails through any provider
 
 ## Status
 
-Phase 1 is in progress. Accounts, teams, email invitations and live updates are done. Projects are next.
+Phase 1 is in progress. Accounts, teams, email invitations, live updates, projects, boards and tickets are done. Dragging tickets is next. Until then, move a ticket by changing its column when you edit it.
