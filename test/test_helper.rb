@@ -8,6 +8,9 @@ module ActiveSupport
     # Run tests in parallel with specified workers
     parallelize(workers: :number_of_processors)
 
+    # Workers that start a build while another is running fail, so build once before they split off.
+    parallelize_before_fork { ViteRuby.instance.builder.build }
+
     # Each table comes after the ones it references. In any other order, Rails has to switch
     # off foreign keys, which needs a PostgreSQL superuser. (`fixtures` would sort the list.)
     self.fixture_table_names = %w[ users teams memberships invitations projects columns tickets ]
