@@ -26,7 +26,7 @@ The first release helps a single team run its projects. Later releases will let 
 | ------- | ------------------------------------------------------------------- |
 | Team    | A group of people who work together and own projects                |
 | Owner   | A team member who can also invite people, remove them, and change roles |
-| Project | A body of work owned by a team, with its own board                  |
+| Project | A body of work owned by a team, with its own board. Archiving makes it read-only until it's restored |
 | Board   | The kanban view of a project's tickets                              |
 | Column  | A stage of work, such as To Do, In Progress, or Done                |
 | Ticket  | A single piece of work that moves across the board                  |
@@ -114,9 +114,23 @@ After the first run, start the app with `bin/dev`. Restart it whenever gems are 
 
 You're the owner of the new team, so you can invite other people from its page. Their invitations show up in the same inbox.
 
+### Create your first project
+
+1. On the team page, name the project and choose **Create project**. Any team member can do this.
+2. Open it to see its board, which starts with To Do, In Progress, and Done columns.
+3. Choose **Add ticket** in a column. Select a ticket to edit it, delete it, or move it to another column.
+
 ### Run the tests
 
 Run all checks and tests with `bin/ci`. Browser tests run separately with `bin/rails test:system`. On WSL they need one extra package: `sudo apt install libasound2t64`.
+
+## Development Notes
+
+- **Team data stays private.** Controllers for a team's data inherit from `Api::Teams::BaseController`, which loads the team through the signed-in user. Other teams' records return "not found".
+- **Live updates send no data.** Models that include `BroadcastsTeamChanges` tell open pages what changed, and those pages refetch it through the API. Ticket changes also name their project, so only that board refetches.
+- **Boards stay light.** The ticket list leaves out descriptions, which load when a ticket is opened.
+- **Edits send only changed fields.** Two people can edit different fields of a ticket without undoing each other's work.
+- **Fixtures load in a fixed order.** Add new fixture tables to the list in `test/test_helper.rb`, after the tables they reference.
 
 ## Email in Production
 
@@ -133,4 +147,4 @@ The app sends sign-up, invitation and password reset emails through any provider
 
 ## Status
 
-Phase 1 is in progress. Accounts, teams, email invitations, live updates, projects, boards and tickets are done. Dragging tickets is next. Until then, move a ticket by changing its column when you edit it.
+Phase 1 is in progress. Accounts, teams, email invitations, live updates, projects, boards and tickets are done. Dragging tickets between columns and reordering them is next.
