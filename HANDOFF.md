@@ -4,7 +4,7 @@ Last updated: December 25, 2026
 
 ## Where things stand
 
-The Rails + React skeleton is set up at `C:\workspace\projectOrganizer` (`/mnt/c/workspace/projectOrganizer` in WSL). Phase 1, step 1 (accounts and teams) is built on the `accounts-and-teams` branch.
+The Rails + React skeleton is set up at `C:\workspace\projectOrganizer` (`/mnt/c/workspace/projectOrganizer` in WSL). Phase 1, step 1 (accounts and teams) is on `main`. Work goes straight to `main`, without pull requests.
 
 An older copy may still exist in WSL at `~/projectOrganizer`. It is out of date, so work from this folder.
 

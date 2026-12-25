@@ -13,17 +13,19 @@ The first release helps a single team run its projects. Later releases will let 
 
 ## Tech Stack
 
-| Layer    | Technology    |
-| -------- | ------------- |
-| Frontend | React         |
-| Backend  | Ruby on Rails |
-| Database | PostgreSQL    |
+| Layer        | Technology                                  |
+| ------------ | ------------------------------------------- |
+| Frontend     | React and TypeScript, built with Vite       |
+| Backend      | Ruby on Rails, serving a JSON API           |
+| Database     | PostgreSQL                                  |
+| Live updates | Action Cable (WebSockets)                   |
 
 ## Core Concepts
 
 | Concept | Description                                                         |
 | ------- | ------------------------------------------------------------------- |
 | Team    | A group of people who work together and own projects                |
+| Owner   | A team member who can also invite people, remove them, and change roles |
 | Project | A body of work owned by a team, with its own board                  |
 | Board   | The kanban view of a project's tickets                              |
 | Column  | A stage of work, such as To Do, In Progress, or Done                |
@@ -35,15 +37,18 @@ The first release helps a single team run its projects. Later releases will let 
 
 The initial release. One team can plan and track its work from start to finish.
 
-- Sign in and belong to a team
-- Create, edit, and archive projects
-- View each project as a kanban board
-- Create, edit, and delete tickets
-- Give tickets a title, description, assignee, priority, and due date
-- Drag tickets between columns and reorder them within a column
-- Customize a board's columns
-- Comment on tickets
-- Search and filter tickets
+- [x] Sign up by email, sign in, and reset a forgotten password
+- [x] Belong to a team, with owner and member roles
+- [x] Invite people to a team by email
+- [x] See teammates' changes live, without reloading (every feature below will do this too)
+- [ ] Create, edit, and archive projects
+- [ ] View each project as a kanban board
+- [ ] Create, edit, and delete tickets
+- [ ] Give tickets a title, description, assignee, priority, and due date
+- [ ] Drag tickets between columns and reorder them within a column
+- [ ] Customize a board's columns
+- [ ] Comment on tickets
+- [ ] Search and filter tickets
 
 ### Phase 2: Multi-Team Projects
 
@@ -80,7 +85,12 @@ These are left out deliberately to keep the first release small:
 
 ## Getting Started
 
-You need Ruby, Node, and PostgreSQL. The Ruby and Node versions are in `.ruby-version` and `.nvmrc`.
+You need Ruby, Node, and PostgreSQL. The Ruby and Node versions are in `.ruby-version` and `.nvmrc`. With RVM and nvm, select them in each new terminal:
+
+```sh
+rvm use ruby-3.4.13
+nvm use
+```
 
 Create a PostgreSQL role for your user (first time only):
 
@@ -94,9 +104,17 @@ Install dependencies, prepare the database, and start the app:
 bin/setup
 ```
 
-Then open http://localhost:3000. After the first run, start the app with `bin/dev`.
+After the first run, start the app with `bin/dev`. Restart it whenever gems are added or updated.
 
-In development, emails aren't delivered. Read them at http://localhost:3000/letter_opener.
+### Create your first account
+
+1. Open http://localhost:3000 and choose **Create an account**.
+2. Enter your email address. In development, emails aren't delivered, so open http://localhost:3000/letter_opener to read them.
+3. Follow the link in the email to choose your name, team name, and password.
+
+You're the owner of the new team, so you can invite other people from its page. Their invitations show up in the same inbox.
+
+### Run the tests
 
 Run all checks and tests with `bin/ci`. Browser tests run separately with `bin/rails test:system`. On WSL they need one extra package: `sudo apt install libasound2t64`.
 
