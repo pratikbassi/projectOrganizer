@@ -1,0 +1,103 @@
+# Project Organizer
+
+A simple, Jira-style web application for planning and tracking work on a kanban board.
+
+The first release helps a single team run its projects. Later releases will let multiple teams coordinate and spot overlapping work before it becomes duplicated effort.
+
+## Goals
+
+- **Simple first.** A new user should understand the board without training.
+- **Clear at a glance.** Anyone can see what is being worked on, by whom, and what is next.
+- **Fast as it grows.** Boards should stay responsive as projects and tickets accumulate.
+- **Ready for more teams.** Every project belongs to a team from day one, so multi-team support extends the product rather than reworking it.
+
+## Tech Stack
+
+| Layer    | Technology    |
+| -------- | ------------- |
+| Frontend | React         |
+| Backend  | Ruby on Rails |
+| Database | PostgreSQL    |
+
+## Core Concepts
+
+| Concept | Description                                                         |
+| ------- | ------------------------------------------------------------------- |
+| Team    | A group of people who work together and own projects                |
+| Project | A body of work owned by a team, with its own board                  |
+| Board   | The kanban view of a project's tickets                              |
+| Column  | A stage of work, such as To Do, In Progress, or Done                |
+| Ticket  | A single piece of work that moves across the board                  |
+
+## Roadmap
+
+### Phase 1: Single-Team Projects
+
+The initial release. One team can plan and track its work from start to finish.
+
+- Sign in and belong to a team
+- Create, edit, and archive projects
+- View each project as a kanban board
+- Create, edit, and delete tickets
+- Give tickets a title, description, assignee, priority, and due date
+- Drag tickets between columns and reorder them within a column
+- Customize a board's columns
+- Comment on tickets
+- Search and filter tickets
+
+### Phase 2: Multi-Team Projects
+
+Several teams can work toward a shared outcome.
+
+- Support multiple teams, with people able to belong to more than one
+- Share a project across teams
+- Show which team owns each ticket
+- Mark tickets as blocked by or related to another team's work
+- See progress across teams in one view
+- Control who can view and edit each project
+
+### Phase 3: Overlap Detection
+
+Teams find out early when they may be doing the same or conflicting work.
+
+- Flag tickets from different teams that look similar or affect the same area
+- Notify the teams involved
+- Let teams link, merge, or dismiss a flagged overlap
+- Review all open overlaps in one place
+
+Overlaps are suggestions. People always decide what to do about them.
+
+## Out of Scope for Phase 1
+
+These are left out deliberately to keep the first release small:
+
+- Multi-team features and overlap detection
+- Sprints, story points, and burndown charts
+- Time tracking
+- Custom workflows and automation rules
+- Third-party integrations
+- Native mobile apps
+
+## Getting Started
+
+You need Ruby, Node, and PostgreSQL. The Ruby and Node versions are in `.ruby-version` and `.nvmrc`.
+
+Create a PostgreSQL role for your user (first time only):
+
+```sh
+sudo -u postgres createuser --createdb "$USER"
+```
+
+Install dependencies, prepare the database, and start the app:
+
+```sh
+bin/setup
+```
+
+Then open http://localhost:3000. After the first run, start the app with `bin/dev`.
+
+Run all checks and tests with `bin/ci`.
+
+## Status
+
+The application skeleton is in place. Phase 1 features have not been started.
