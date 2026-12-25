@@ -1,5 +1,6 @@
 require "test_helper"
 
 class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
-  driven_by :selenium, using: :headless_chrome, screen_size: [ 1400, 1400 ]
+  # Capybara 3.40 can't reset sessions in Chrome 159, which rejects its "*" storage origin.
+  driven_by :selenium, using: :headless_firefox, screen_size: [ 1400, 1400 ]
 end
