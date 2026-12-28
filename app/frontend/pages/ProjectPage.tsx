@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react'
+import { memo, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import { Dialog } from '@/components/Dialog'
 import { changedValues, ErrorMessage, Form } from '@/components/Form'
@@ -7,8 +7,21 @@ import { QueryState } from '@/components/QueryState'
 import { useTeamContext } from '@/components/TeamLayout'
 import { NewTicketDialog, TicketDialog } from '@/components/TicketDialog'
 import { api } from '@/lib/api'
-import { priorities, useBoard, useTickets, type Board, type Project, type Ticket } from '@/lib/projects'
+import {
+  priorities,
+  useBoard,
+  useMoveTicket,
+  useTickets,
+  type Board,
+  type Project,
+  type Ticket,
+} from '@/lib/projects'
 import { useMemberships, useTeamMutation } from '@/lib/teams'
+
+const DRAG_THRESHOLD = 6
+
+type DropTarget = { columnId: number; beforeId: number | null }
+type OpenDialog = { ticketId: number } | { newIn: number } | null
 
 export function ProjectPage() {
   const { team } = useTeamContext()
@@ -82,11 +95,12 @@ function EditProjectDialog({ teamId, project, onClose }: { teamId: number; proje
   )
 }
 
-type OpenDialog = { ticketId: number } | { newIn: number } | null
-
 function BoardView({ teamId, board, tickets }: { teamId: number; board: Board; tickets: Ticket[] }) {
   const { data: members } = useMemberships(teamId)
+  const move = useMoveTicket(teamId, board.id)
   const [dialog, setDialog] = useState<OpenDialog>(null)
+  const [drag, setDrag] = useState<{ ticketId: number; x: number; y: number } | null>(null)
+  const dragged = useRef(false)
   const closeDialog = () => setDialog(null)
 
   const names = useMemo(() => new Map(members?.map((member) => [member.user_id, member.name])), [members])
@@ -99,14 +113,71 @@ function BoardView({ teamId, board, tickets }: { teamId: number; board: Board; t
     }
     return groups
   }, [tickets])
+  const dropTarget = drag ? dropTargetAt(drag.x, drag.y, drag.ticketId) : null
+  const draggedTicket = drag ? tickets.find((ticket) => ticket.id === drag.ticketId) : undefined
+
+  const startDrag = (ticketId: number, event: ReactPointerEvent) => {
+    if (board.archived || event.button !== 0) return
+
+    dragged.current = false
+    const startX = event.clientX
+    const startY = event.clientY
+    let active = false
+
+    const onMove = (moveEvent: PointerEvent) => {
+      if (!active && Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) < DRAG_THRESHOLD) return
+      active = true
+      dragged.current = true
+      setDrag({ ticketId, x: moveEvent.clientX, y: moveEvent.clientY })
+    }
+
+    const stop = (upEvent: PointerEvent) => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', stop)
+      window.removeEventListener('pointercancel', cancel)
+      setDrag(null)
+      if (!active) return
+
+      const target = dropTargetAt(upEvent.clientX, upEvent.clientY, ticketId)
+      const ticket = tickets.find((item) => item.id === ticketId)
+      if (!target || !ticket || alreadyPlaced(tickets, ticket, target)) return
+      move.mutate({ id: ticket.id, column_id: target.columnId, before_id: target.beforeId })
+    }
+
+    const cancel = () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', stop)
+      window.removeEventListener('pointercancel', cancel)
+      setDrag(null)
+    }
+
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', stop)
+    window.addEventListener('pointercancel', cancel)
+  }
+
+  const openTicket = (ticketId: number) => {
+    if (dragged.current) {
+      dragged.current = false
+      return
+    }
+    setDialog({ ticketId })
+  }
 
   return (
     <>
+      {move.error && <ErrorMessage error={move.error} />}
       <div className="board">
         {board.columns.map((column) => {
           const columnTickets = ticketsByColumn.get(column.id) ?? []
+          const droppingHere = dropTarget?.columnId === column.id
           return (
-            <section key={column.id} className="column" aria-labelledby={`column-${column.id}`}>
+            <section
+              key={column.id}
+              className={droppingHere ? 'column drop-target' : 'column'}
+              data-column-id={column.id}
+              aria-labelledby={`column-${column.id}`}
+            >
               <h2 id={`column-${column.id}`}>
                 {column.name} <span className="muted">{columnTickets.length}</span>
               </h2>
@@ -116,7 +187,11 @@ function BoardView({ teamId, board, tickets }: { teamId: number; board: Board; t
                     key={ticket.id}
                     ticket={ticket}
                     assignee={ticket.assignee_id ? names.get(ticket.assignee_id) : undefined}
-                    onOpen={setDialog}
+                    draggable={!board.archived}
+                    dragging={drag?.ticketId === ticket.id}
+                    dropBefore={droppingHere && dropTarget.beforeId === ticket.id}
+                    onOpen={openTicket}
+                    onPointerDown={startDrag}
                   />
                 ))}
               </ul>
@@ -134,6 +209,11 @@ function BoardView({ teamId, board, tickets }: { teamId: number; board: Board; t
           )
         })}
       </div>
+      {drag && draggedTicket && (
+        <div className="drag-preview" style={{ left: drag.x, top: drag.y }}>
+          {draggedTicket.title}
+        </div>
+      )}
       {dialog && 'ticketId' in dialog && (
         <TicketDialog teamId={teamId} board={board} ticketId={dialog.ticketId} onClose={closeDialog} />
       )}
@@ -144,13 +224,35 @@ function BoardView({ teamId, board, tickets }: { teamId: number; board: Board; t
   )
 }
 
-type CardProps = { ticket: Ticket; assignee?: string; onOpen: (dialog: OpenDialog) => void }
+type CardProps = {
+  ticket: Ticket
+  assignee?: string
+  draggable: boolean
+  dragging: boolean
+  dropBefore: boolean
+  onOpen: (ticketId: number) => void
+  onPointerDown: (ticketId: number, event: ReactPointerEvent) => void
+}
 
 /** Memoized so that a live update only re-renders the tickets it changed. */
-const TicketCard = memo(function TicketCard({ ticket, assignee, onOpen }: CardProps) {
+const TicketCard = memo(function TicketCard({
+  ticket,
+  assignee,
+  draggable,
+  dragging,
+  dropBefore,
+  onOpen,
+  onPointerDown,
+}: CardProps) {
+  const className = ['ticket', dragging && 'dragging', dropBefore && 'drop-before'].filter(Boolean).join(' ')
+
   return (
-    <li className="ticket">
-      <button type="button" className="secondary" onClick={() => onOpen({ ticketId: ticket.id })}>
+    <li
+      className={className}
+      data-ticket-id={ticket.id}
+      onPointerDown={draggable ? (event) => onPointerDown(ticket.id, event) : undefined}
+    >
+      <button type="button" className="secondary" onClick={() => onOpen(ticket.id)}>
         <strong>{ticket.title}</strong>
         <span className="ticket-details">
           <span className={`badge ${ticket.priority}`}>{priorities[ticket.priority]}</span>
@@ -165,4 +267,27 @@ const TicketCard = memo(function TicketCard({ ticket, assignee, onOpen }: CardPr
 /** Reads the date in local time. Without a time, browsers assume UTC and can show the day before. */
 function formatDate(date: string) {
   return new Date(`${date}T00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+}
+
+function dropTargetAt(x: number, y: number, draggingId: number): DropTarget | null {
+  const column = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-column-id]')
+  if (!column) return null
+
+  const columnId = Number(column.dataset.columnId)
+  const cards = [...column.querySelectorAll<HTMLElement>('[data-ticket-id]')].filter(
+    (card) => Number(card.dataset.ticketId) !== draggingId,
+  )
+  for (const card of cards) {
+    const rect = card.getBoundingClientRect()
+    if (y <= rect.top + rect.height / 2) return { columnId, beforeId: Number(card.dataset.ticketId) }
+  }
+  return { columnId, beforeId: null }
+}
+
+function alreadyPlaced(tickets: Ticket[], ticket: Ticket, target: DropTarget) {
+  if (ticket.column_id !== target.columnId) return false
+  const columnTickets = tickets.filter((item) => item.column_id === ticket.column_id)
+  const index = columnTickets.findIndex((item) => item.id === ticket.id)
+  if (target.beforeId == null) return index === columnTickets.length - 1
+  return columnTickets[index + 1]?.id === target.beforeId
 }

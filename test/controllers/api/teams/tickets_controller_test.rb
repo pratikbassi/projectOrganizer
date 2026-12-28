@@ -8,11 +8,14 @@ class Api::Teams::TicketsControllerTest < ActionDispatch::IntegrationTest
     sign_in_as users(:marcus)
   end
 
-  test "lists a board's tickets without their descriptions" do
+  test "lists a board's tickets in column order without their descriptions" do
     get api_team_project_tickets_path(@team, @project)
     assert_equal [ {
       "id" => @ticket.id, "title" => "Redesign the homepage", "column_id" => columns(:website_todo).id,
-      "assignee_id" => users(:marcus).id, "priority" => "high", "due_on" => "2027-01-15"
+      "position" => @ticket.position, "assignee_id" => users(:marcus).id, "priority" => "high", "due_on" => "2027-01-15"
+    }, {
+      "id" => tickets(:copy).id, "title" => "Update the copy", "column_id" => columns(:website_todo).id,
+      "position" => tickets(:copy).position, "assignee_id" => nil, "priority" => "medium", "due_on" => nil
     } ], response.parsed_body
   end
 
@@ -33,13 +36,36 @@ class Api::Teams::TicketsControllerTest < ActionDispatch::IntegrationTest
     assert_equal(
       { "title" => "Fix the footer", "description" => "Broken links", "column_id" => columns(:website_done).id,
         "assignee_id" => users(:olivia).id, "priority" => "low", "due_on" => "2027-02-01" },
-      response.parsed_body.except("id")
+      response.parsed_body.except("id", "position")
     )
 
     delete path
     assert_response :no_content
     get path
     assert_response :not_found
+  end
+
+  test "reorders a ticket and moves it in front of another" do
+    patch api_team_project_ticket_path(@team, @project, tickets(:copy)), as: :json, params: {
+      column_id: columns(:website_todo).id, before_id: @ticket.id
+    }
+    assert_response :ok
+    assert_equal [ tickets(:copy).id, @ticket.id ], @project.tickets.order(:position, :id).pluck(:id)
+
+    patch api_team_project_ticket_path(@team, @project, @ticket), as: :json, params: {
+      column_id: columns(:website_done).id, before_id: nil
+    }
+    assert_response :ok
+    assert_equal columns(:website_done).id, @ticket.reload.column_id
+    assert_equal [ tickets(:copy).id ], columns(:website_todo).tickets.order(:position, :id).pluck(:id)
+  end
+
+  test "rejects a move to a place that isn't in the destination column" do
+    patch api_team_project_ticket_path(@team, @project, @ticket), as: :json, params: {
+      column_id: columns(:website_done).id, before_id: tickets(:copy).id
+    }
+    assert_response :unprocessable_entity
+    assert_equal [ "isn't a place in that column" ], response.parsed_body["errors"]["before_id"]
   end
 
   test "reports invalid fields" do

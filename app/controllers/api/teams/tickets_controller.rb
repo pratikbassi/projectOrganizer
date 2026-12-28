@@ -1,5 +1,5 @@
 class Api::Teams::TicketsController < Api::Teams::BaseController
-  SUMMARY_FIELDS = %i[ id title column_id assignee_id priority due_on ].freeze
+  SUMMARY_FIELDS = %i[ id title column_id position assignee_id priority due_on ].freeze
 
   before_action :set_project
   before_action :require_active_project, only: %i[ create update destroy ]
@@ -7,7 +7,8 @@ class Api::Teams::TicketsController < Api::Teams::BaseController
 
   # Leaves out descriptions, which can be long and aren't shown on the board.
   def index
-    render json: @project.tickets.select(SUMMARY_FIELDS).order(:id).map { it.slice(SUMMARY_FIELDS) }
+    tickets = @project.tickets.select(SUMMARY_FIELDS).order(:column_id, :position, :id)
+    render json: tickets.map { it.slice(SUMMARY_FIELDS) }
   end
 
   def show
@@ -16,8 +17,9 @@ class Api::Teams::TicketsController < Api::Teams::BaseController
 
   def create
     ticket = @project.tickets.new(ticket_params)
+    saved = @project.with_lock { ticket.save }
 
-    if ticket.save
+    if saved
       render json: ticket_json(ticket), status: :created
     else
       render_errors ticket.errors
@@ -25,11 +27,16 @@ class Api::Teams::TicketsController < Api::Teams::BaseController
   end
 
   def update
-    if @ticket.update(ticket_params)
+    if params.key?(:before_id)
+      @ticket.move_to!(column_id: params[:column_id].presence || @ticket.column_id, before_id: params[:before_id])
+      render json: ticket_json(@ticket)
+    elsif @project.with_lock { @ticket.update(ticket_params) }
       render json: ticket_json(@ticket)
     else
       render_errors @ticket.errors
     end
+  rescue ActiveRecord::RecordInvalid
+    render_errors @ticket.errors
   end
 
   def destroy

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { teamKey, useRefreshingMutation } from '@/lib/teams'
 
@@ -14,11 +14,13 @@ export type Ticket = {
   id: number
   title: string
   column_id: number
+  position: number
   assignee_id: number | null
   priority: Priority
   due_on: string | null
 }
 export type TicketDetails = Ticket & { description: string }
+export type TicketMove = { id: number; column_id: number; before_id: number | null }
 
 export function useProjects(teamId: number, { archived }: { archived: boolean }) {
   return useQuery({
@@ -61,4 +63,42 @@ export function useTicketMutation<Values = void>(
   return useRefreshingMutation(teamKey(teamId, 'tickets', projectId), (values: Values) =>
     request(ticketsPath(teamId, projectId), values),
   )
+}
+
+/** Moves a ticket on the board immediately, then confirms the new place with the server. */
+export function useMoveTicket(teamId: number, projectId: number) {
+  const queryClient = useQueryClient()
+  const queryKey = teamKey(teamId, 'tickets', projectId)
+
+  return useMutation({
+    mutationFn: ({ id, column_id, before_id }: TicketMove) =>
+      api('PATCH', `${ticketsPath(teamId, projectId)}/${id}`, { column_id, before_id }),
+    onMutate: async (move) => {
+      await queryClient.cancelQueries({ queryKey })
+      const previous = queryClient.getQueryData<Ticket[]>(queryKey)
+      queryClient.setQueryData<Ticket[]>(queryKey, (tickets) => tickets && placeTicket(tickets, move))
+      return { previous }
+    },
+    onError: (_error, _move, context) => {
+      if (context?.previous) queryClient.setQueryData(queryKey, context.previous)
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey }),
+  })
+}
+
+/** Reorders a board list so a ticket sits in front of `before_id`, or at the end of its column. */
+export function placeTicket(tickets: Ticket[], { id, column_id, before_id }: TicketMove) {
+  const ticket = tickets.find((item) => item.id === id)
+  if (!ticket) return tickets
+
+  const moved = { ...ticket, column_id }
+  const rest = tickets.filter((item) => item.id !== id)
+  if (before_id == null) {
+    const lastIndex = rest.reduce((found, item, index) => (item.column_id === column_id ? index : found), -1)
+    return [...rest.slice(0, lastIndex + 1), moved, ...rest.slice(lastIndex + 1)]
+  }
+
+  const index = rest.findIndex((item) => item.id === before_id)
+  if (index < 0) return tickets
+  return [...rest.slice(0, index), moved, ...rest.slice(index)]
 }

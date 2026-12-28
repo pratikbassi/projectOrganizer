@@ -297,6 +297,33 @@ dialog > .close {
   contain-intrinsic-size: auto 5rem;
 }
 
+.ticket.dragging {
+  opacity: 0.4;
+}
+
+.ticket.drop-before {
+  box-shadow: inset 0 3px 0 var(--accent);
+}
+
+.column.drop-target {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.drag-preview {
+  position: fixed;
+  z-index: 10;
+  max-width: 16rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(29 36 51 / 18%);
+  pointer-events: none;
+  transform: translate(0.75rem, 0.75rem);
+  overflow-wrap: anywhere;
+}
+
 .ticket button {
   display: grid;
   gap: 0.5rem;

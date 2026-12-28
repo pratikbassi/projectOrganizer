@@ -79,4 +79,40 @@ class ProjectsTest < ApplicationSystemTestCase
     end
     assert_no_text "Fix the footer"
   end
+
+  test "dragging a ticket to another column and to a new place, with a teammate's board updating live" do
+    sign_in users(:olivia)
+    click_on "Website"
+    using_session :marcus do
+      sign_in users(:marcus)
+      click_on "Website"
+      assert_text "Redesign the homepage"
+    end
+
+    drag_ticket "Update the copy", to_column: "Done"
+    within(".column", text: "Done") { assert_text "Update the copy" }
+    within(".column", text: "To Do") { assert_no_text "Update the copy" }
+
+    using_session :marcus do
+      within(".column", text: "Done") { assert_text "Update the copy" }
+    end
+
+    drag_ticket "Update the copy", to_column: "To Do", before: "Redesign the homepage"
+    within(".column", text: "To Do") do
+      assert_equal [ "Update the copy", "Redesign the homepage" ], all(".ticket strong").map(&:text)
+    end
+  end
+
+  private
+    def drag_ticket(title, to_column:, before: nil)
+      source = find(".ticket", text: title)
+      target = before ? find(".ticket", text: before) : find(".column", text: to_column)
+      page.driver.browser.action
+        .move_to(source.native)
+        .click_and_hold
+        .move_by(12, 12)
+        .move_to(target.native)
+        .release
+        .perform
+    end
 end

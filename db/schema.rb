@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_25_093500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_27_214500) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -81,9 +81,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_093500) do
     t.date "due_on"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "position", null: false
     t.index ["assignee_id"], name: "index_tickets_on_assignee_id"
+    t.index ["column_id", "position"], name: "index_tickets_on_column_id_and_position", unique: true
     t.index ["column_id"], name: "index_tickets_on_column_id"
-    t.index ["project_id", "id"], name: "index_tickets_on_project_id_and_id"
+    t.index ["project_id", "column_id", "position"], name: "index_tickets_on_project_id_and_column_id_and_position"
   end
 
   create_table "users", force: :cascade do |t|
