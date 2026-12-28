@@ -1,6 +1,5 @@
-class Api::Teams::ColumnsController < Api::Teams::BaseController
-  include Api::Teams::ProjectScoped
-
+class Api::Projects::ColumnsController < Api::Projects::BaseController
+  before_action :require_edit
   before_action :require_active_project
   before_action :set_column, only: %i[ update destroy ]
 

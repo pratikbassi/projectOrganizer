@@ -12,6 +12,8 @@ Rails.application.routes.draw do
     resource :sign_up, only: %i[ show create ]
     resource :password_reset, only: %i[ create update ]
     resource :invitation_acceptance, only: %i[ show create ]
+    resource :progress, only: :show, controller: "progress"
+    resources :ticket_searches, only: :index
 
     resources :teams, only: :create do
       scope module: :teams do
@@ -19,16 +21,23 @@ Rails.application.routes.draw do
         resources :invitations, only: %i[ index create destroy ] do
           post :resend, on: :member
         end
-        resources :projects, only: %i[ index show create update ] do
-          member do
-            post :archive
-            post :restore
-          end
-          resources :tickets, only: %i[ index show create update destroy ] do
-            resources :comments, only: %i[ index create update destroy ]
-          end
-          resources :columns, only: %i[ create update destroy ]
+        resources :projects, only: %i[ index create ]
+      end
+    end
+
+    resources :projects, only: %i[ show update ] do
+      member do
+        post :archive
+        post :restore
+      end
+      scope module: :projects do
+        resources :participants, only: :index
+        resources :shares, only: %i[ index create update destroy ]
+        resources :tickets, only: %i[ index show create update destroy ] do
+          resources :comments, only: %i[ index create update destroy ]
+          resources :links, only: %i[ index create destroy ]
         end
+        resources :columns, only: %i[ create update destroy ]
       end
     end
   end

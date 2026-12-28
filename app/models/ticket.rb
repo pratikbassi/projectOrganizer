@@ -4,19 +4,42 @@ class Ticket < ApplicationRecord
 
   belongs_to :project
   belongs_to :column
+  belongs_to :team
   belongs_to :assignee, class_name: "User", optional: true
   has_many :comments, -> { order(:created_at, :id) }, dependent: :delete_all
+  has_many :outgoing_links, class_name: "TicketLink", foreign_key: :from_ticket_id, dependent: :delete_all, inverse_of: :from_ticket
+  has_many :incoming_links, class_name: "TicketLink", foreign_key: :to_ticket_id, dependent: :delete_all, inverse_of: :to_ticket
 
   enum :priority, { low: "low", medium: "medium", high: "high" }, default: :medium, validate: true
 
   validates :title, presence: true, length: { maximum: 200 }
   validates :description, length: { maximum: 10_000 }
   validate :column_is_on_the_board, if: :column_id_changed?
-  validate :assignee_is_on_the_team, if: -> { assignee_id_changed? && assignee_id }
+  validate :team_is_on_the_project, if: :team_id_changed?
+  validate :assignee_is_on_the_team, if: -> { (assignee_id_changed? || team_id_changed?) && assignee_id }
 
+  before_validation :assign_default_team, on: :create
   before_validation :place_at_end_of_column, if: :needs_placement?
 
-  delegate :team, to: :project
+  def self.blocked_ids(ticket_ids)
+    return [] if ticket_ids.empty?
+
+    TicketLink.blocks.where(from_ticket_id: ticket_ids)
+      .joins("INNER JOIN tickets blockers ON blockers.id = ticket_links.to_ticket_id")
+      .where(<<~SQL.squish)
+        blockers.column_id <> (
+          SELECT columns.id FROM columns
+          WHERE columns.project_id = blockers.project_id
+          ORDER BY columns.position DESC, columns.id DESC
+          LIMIT 1
+        )
+      SQL
+      .distinct.pluck(:from_ticket_id)
+  end
+
+  def blocked?
+    self.class.blocked_ids([ id ]).include?(id)
+  end
 
   # Puts this ticket in `column`, in front of `before_id` or at the end of the column.
   def move_to!(column_id:, before_id: nil)
@@ -39,6 +62,10 @@ class Ticket < ApplicationRecord
   end
 
   private
+    def broadcast_teams
+      project.teams
+    end
+
     def team_change
       super.merge(project_id:)
     end
@@ -47,8 +74,16 @@ class Ticket < ApplicationRecord
       errors.add(:column_id, "isn't on this board") unless project&.columns&.exists?(id: column_id)
     end
 
+    def team_is_on_the_project
+      errors.add(:team_id, "isn't on this project") unless project&.project_teams&.exists?(team_id:)
+    end
+
     def assignee_is_on_the_team
-      errors.add(:assignee_id, "isn't on this team") unless project&.team&.memberships&.exists?(user_id: assignee_id)
+      errors.add(:assignee_id, "isn't on this team") unless team&.memberships&.exists?(user_id: assignee_id)
+    end
+
+    def assign_default_team
+      self.team_id ||= project&.team_id
     end
 
     def needs_placement?

@@ -2,7 +2,6 @@ import { createContext, useContext, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { changedValues, confirmRemoval, ErrorMessage, Form, TextAreaField } from '@/components/Form'
 import { QueryState } from '@/components/QueryState'
-import { useTeamContext } from '@/components/TeamLayout'
 import { api } from '@/lib/api'
 import {
   commentsKey,
@@ -12,8 +11,9 @@ import {
   type Comment,
   type CommentPage,
 } from '@/lib/projects'
+import { useSession } from '@/lib/session'
 
-type CommentsContextValue = { teamId: number; projectId: number; ticketId: number; archived: boolean }
+type CommentsContextValue = { projectId: number; ticketId: number; canEdit: boolean }
 const CommentsContext = createContext<CommentsContextValue | null>(null)
 
 function useCommentsContext() {
@@ -25,8 +25,8 @@ function useCommentsContext() {
 type Props = CommentsContextValue
 
 export function Comments(props: Props) {
-  const comments = useComments(props.teamId, props.projectId, props.ticketId)
-  const create = useCommentMutation(props.teamId, props.projectId, props.ticketId, (path, values: object) =>
+  const comments = useComments(props.projectId, props.ticketId)
+  const create = useCommentMutation(props.projectId, props.ticketId, (path, values: object) =>
     api('POST', path, values),
   )
 
@@ -35,7 +35,7 @@ export function Comments(props: Props) {
       <section className="comments" aria-labelledby="comments-heading">
         <h3 id="comments-heading">Comments</h3>
         <QueryState query={comments}>{(page) => <CommentList page={page} />}</QueryState>
-        {!props.archived && (
+        {props.canEdit && (
           <Form mutation={create} submitLabel="Add comment" resetOnSuccess>
             <TextAreaField label="Comment" name="body" rows={3} />
           </Form>
@@ -46,7 +46,7 @@ export function Comments(props: Props) {
 }
 
 function CommentList({ page }: { page: CommentPage }) {
-  const { teamId, projectId, ticketId } = useCommentsContext()
+  const { projectId, ticketId } = useCommentsContext()
   const queryClient = useQueryClient()
   const [loadingMore, setLoadingMore] = useState(false)
 
@@ -54,8 +54,8 @@ function CommentList({ page }: { page: CommentPage }) {
     if (page.next_id == null) return
     setLoadingMore(true)
     try {
-      const next = await loadMoreComments(teamId, projectId, ticketId, page.comments[page.comments.length - 1].id)
-      queryClient.setQueryData<CommentPage>(commentsKey(teamId, projectId, ticketId), (current) =>
+      const next = await loadMoreComments(projectId, ticketId, page.comments[page.comments.length - 1].id)
+      queryClient.setQueryData<CommentPage>(commentsKey(projectId, ticketId), (current) =>
         current && { comments: [...current.comments, ...next.comments], next_id: next.next_id },
       )
     } finally {
@@ -82,10 +82,10 @@ function CommentList({ page }: { page: CommentPage }) {
 }
 
 function CommentItem({ comment }: { comment: Comment }) {
-  const { archived } = useCommentsContext()
-  const { user } = useTeamContext()
+  const { canEdit } = useCommentsContext()
+  const { data: session } = useSession()
   const [editing, setEditing] = useState(false)
-  const mine = comment.user_id === user.id
+  const mine = comment.user_id === session?.user?.id
   const edited = comment.updated_at > comment.created_at
 
   return (
@@ -102,7 +102,7 @@ function CommentItem({ comment }: { comment: Comment }) {
       ) : (
         <>
           <p className="comment-body">{comment.body}</p>
-          {mine && !archived && <CommentActions comment={comment} onEdit={() => setEditing(true)} />}
+          {mine && canEdit && <CommentActions comment={comment} onEdit={() => setEditing(true)} />}
         </>
       )}
     </li>
@@ -110,9 +110,9 @@ function CommentItem({ comment }: { comment: Comment }) {
 }
 
 function EditComment({ comment, onDone }: { comment: Comment; onDone: () => void }) {
-  const { teamId, projectId, ticketId } = useCommentsContext()
+  const { projectId, ticketId } = useCommentsContext()
   const [initial] = useState(comment)
-  const save = useCommentMutation(teamId, projectId, ticketId, (path, values: object) =>
+  const save = useCommentMutation(projectId, ticketId, (path, values: object) =>
     api('PATCH', `${path}/${initial.id}`, changedValues(initial, values)),
   )
 
@@ -129,8 +129,8 @@ function EditComment({ comment, onDone }: { comment: Comment; onDone: () => void
 }
 
 function CommentActions({ comment, onEdit }: { comment: Comment; onEdit: () => void }) {
-  const { teamId, projectId, ticketId } = useCommentsContext()
-  const remove = useCommentMutation(teamId, projectId, ticketId, (path) => api('DELETE', `${path}/${comment.id}`))
+  const { projectId, ticketId } = useCommentsContext()
+  const remove = useCommentMutation(projectId, ticketId, (path) => api('DELETE', `${path}/${comment.id}`))
 
   return (
     <div className="actions">

@@ -4,6 +4,7 @@ import { priorities, type Ticket } from '@/lib/projects'
 type Props = {
   ticket: Ticket
   assignee?: string
+  team?: string
   draggable: boolean
   dragging: boolean
   dropBefore: boolean
@@ -15,6 +16,7 @@ type Props = {
 export const TicketCard = memo(function TicketCard({
   ticket,
   assignee,
+  team,
   draggable,
   dragging,
   dropBefore,
@@ -33,6 +35,8 @@ export const TicketCard = memo(function TicketCard({
         <strong>{ticket.title}</strong>
         <span className="ticket-details">
           <span className={`badge ${ticket.priority}`}>{priorities[ticket.priority]}</span>
+          {ticket.blocked && <span className="badge high">Blocked</span>}
+          {team && <span>{team}</span>}
           {ticket.due_on && <span>Due {formatDate(ticket.due_on)}</span>}
           <span>{assignee ?? 'Unassigned'}</span>
           {ticket.comments_count > 0 && (

@@ -4,9 +4,10 @@ import { Link, useParams } from 'react-router'
 import { BoardFilters } from '@/components/BoardFilters'
 import { ColumnDialog } from '@/components/ColumnDialog'
 import { Dialog } from '@/components/Dialog'
-import { changedValues, confirmRemoval, ErrorMessage, Form } from '@/components/Form'
+import { changedValues, ErrorMessage, Form } from '@/components/Form'
 import { ProjectFields } from '@/components/Projects'
 import { QueryState } from '@/components/QueryState'
+import { ShareDialog } from '@/components/ShareDialog'
 import { useTeamContext } from '@/components/TeamLayout'
 import { TicketCard } from '@/components/TicketCard'
 import { NewTicketDialog, TicketDialog } from '@/components/TicketDialog'
@@ -19,13 +20,14 @@ import {
   ticketsKey,
   useBoard,
   useMoveTicket,
+  useProjectMutation,
+  useParticipants,
   useTickets,
   type Board,
   type Ticket,
   type TicketFilters,
   type TicketPage,
 } from '@/lib/projects'
-import { useMemberships, useTeamMutation } from '@/lib/teams'
 
 const DRAG_THRESHOLD = 6
 
@@ -34,7 +36,7 @@ type OpenDialog = { ticketId: number } | { newIn: number } | null
 export function ProjectPage() {
   const { team } = useTeamContext()
   const projectId = Number(useParams().projectId)
-  const board = useBoard(team.id, projectId)
+  const board = useBoard(projectId)
 
   return (
     <>
@@ -42,8 +44,8 @@ export function ProjectPage() {
       <QueryState query={board}>
         {(project) => (
           <>
-            <ProjectHeader teamId={team.id} board={project} />
-            <BoardLoader teamId={team.id} board={project} />
+            <ProjectHeader board={project} />
+            <BoardLoader board={project} />
           </>
         )}
       </QueryState>
@@ -51,10 +53,10 @@ export function ProjectPage() {
   )
 }
 
-function BoardLoader({ teamId, board }: { teamId: number; board: Board }) {
+function BoardLoader({ board }: { board: Board }) {
   const [filters, setFilters] = useState<TicketFilters>(emptyFilters)
   const [applied, setApplied] = useState<TicketFilters>(emptyFilters)
-  const tickets = useTickets(teamId, board.id, applied)
+  const tickets = useTickets(board.id, applied)
 
   useEffect(() => {
     const timeout = window.setTimeout(() => setApplied(filters), filters.query === applied.query ? 0 : 200)
@@ -66,7 +68,6 @@ function BoardLoader({ teamId, board }: { teamId: number; board: Board }) {
       {(page) => (
         <BoardView
           key={board.id}
-          teamId={teamId}
           board={board}
           page={page}
           filters={filters}
@@ -78,49 +79,60 @@ function BoardLoader({ teamId, board }: { teamId: number; board: Board }) {
   )
 }
 
-function ProjectHeader({ teamId, board }: { teamId: number; board: Board }) {
+function ProjectHeader({ board }: { board: Board }) {
   const [isEditing, setIsEditing] = useState(false)
   const [isEditingColumns, setIsEditingColumns] = useState(false)
-  const toggleArchived = useTeamMutation(teamId, 'projects', (path) =>
-    api('POST', `${path}/${board.id}/${board.archived ? 'restore' : 'archive'}`),
+  const [isSharing, setIsSharing] = useState(false)
+  const toggleArchived = useProjectMutation(board.id, () =>
+    api('POST', `/projects/${board.id}/${board.archived ? 'restore' : 'archive'}`),
   )
 
   return (
     <header className="project-header">
       <h1>{board.name}</h1>
       {board.archived && <span className="badge">Archived</span>}
+      {board.teams.length > 1 && <span className="badge">Shared</span>}
       <div className="actions">
-        {!board.archived && (
+        {board.can_manage && !board.archived && (
           <>
             <button type="button" className="secondary" onClick={() => setIsEditing(true)}>
               Edit project
             </button>
-            <button type="button" className="secondary" onClick={() => setIsEditingColumns(true)}>
-              Edit columns
+            <button type="button" className="secondary" onClick={() => setIsSharing(true)}>
+              Share
             </button>
           </>
         )}
-        <button
-          type="button"
-          className="secondary"
-          disabled={toggleArchived.isPending}
-          onClick={() => toggleArchived.mutate()}
-        >
-          {board.archived ? 'Restore project' : 'Archive project'}
-        </button>
+        {board.can_edit && (
+          <button type="button" className="secondary" onClick={() => setIsEditingColumns(true)}>
+            Edit columns
+          </button>
+        )}
+        {board.can_manage && (
+          <button
+            type="button"
+            className="secondary"
+            disabled={toggleArchived.isPending}
+            onClick={() => toggleArchived.mutate()}
+          >
+            {board.archived ? 'Restore project' : 'Archive project'}
+          </button>
+        )}
       </div>
       {board.description && <p className="muted">{board.description}</p>}
+      {board.team.name && <p className="muted">Owned by {board.team.name}</p>}
       {toggleArchived.error && <ErrorMessage error={toggleArchived.error} />}
-      {isEditing && <EditProjectDialog teamId={teamId} project={board} onClose={() => setIsEditing(false)} />}
-      {isEditingColumns && <ColumnDialog teamId={teamId} board={board} onClose={() => setIsEditingColumns(false)} />}
+      {isEditing && <EditProjectDialog project={board} onClose={() => setIsEditing(false)} />}
+      {isEditingColumns && <ColumnDialog board={board} onClose={() => setIsEditingColumns(false)} />}
+      {isSharing && <ShareDialog board={board} onClose={() => setIsSharing(false)} />}
     </header>
   )
 }
 
-function EditProjectDialog({ teamId, project, onClose }: { teamId: number; project: Board; onClose: () => void }) {
+function EditProjectDialog({ project, onClose }: { project: Board; onClose: () => void }) {
   const [initial] = useState(project)
-  const save = useTeamMutation(teamId, 'projects', (path, values: object) =>
-    api('PATCH', `${path}/${initial.id}`, changedValues(initial, values)),
+  const save = useProjectMutation(project.id, (values: object) =>
+    api('PATCH', `/projects/${initial.id}`, changedValues(initial, values)),
   )
 
   return (
@@ -135,23 +147,21 @@ function EditProjectDialog({ teamId, project, onClose }: { teamId: number; proje
 }
 
 function BoardView({
-  teamId,
   board,
   page,
   filters,
   applied,
   onFilters,
 }: {
-  teamId: number
   board: Board
   page: TicketPage
   filters: TicketFilters
   applied: TicketFilters
   onFilters: (filters: TicketFilters) => void
 }) {
-  const { data: members } = useMemberships(teamId)
+  const { data: members } = useParticipants(board.id)
   const queryClient = useQueryClient()
-  const move = useMoveTicket(teamId, board.id, applied)
+  const move = useMoveTicket(board.id, applied)
   const [dialog, setDialog] = useState<OpenDialog>(null)
   const [draggingId, setDraggingId] = useState<number | null>(null)
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null)
@@ -161,6 +171,7 @@ function BoardView({
   const closeDialog = () => setDialog(null)
   const filtering = filtersActive(applied)
   const tickets = page.tickets
+  const teamNames = useMemo(() => new Map(board.teams.map((team) => [team.id, team.name])), [board.teams])
 
   const names = useMemo(() => new Map(members?.map((member) => [member.user_id, member.name])), [members])
   const ticketsByColumn = useMemo(() => {
@@ -175,7 +186,7 @@ function BoardView({
   const draggedTicket = draggingId ? tickets.find((ticket) => ticket.id === draggingId) : undefined
 
   const startDrag = (ticketId: number, event: ReactPointerEvent) => {
-    if (board.archived || event.button !== 0) return
+    if (!board.can_edit || event.button !== 0) return
 
     dragged.current = false
     const startX = event.clientX
@@ -240,8 +251,8 @@ function BoardView({
     if (!afterId) return
     setLoadingColumn(columnId)
     try {
-      const next = await loadMoreTickets(teamId, board.id, applied, columnId, afterId)
-      queryClient.setQueryData<TicketPage>(ticketsKey(teamId, board.id, applied), (current) =>
+      const next = await loadMoreTickets(board.id, applied, columnId, afterId)
+      queryClient.setQueryData<TicketPage>(ticketsKey(board.id, applied), (current) =>
         current && {
           ...current,
           tickets: [...current.tickets, ...next.tickets],
@@ -259,6 +270,7 @@ function BoardView({
       <BoardFilters
         filters={filters}
         members={members}
+        teams={board.teams}
         matching={page.matching}
         total={page.total}
         onChange={onFilters}
@@ -286,7 +298,8 @@ function BoardView({
                     key={ticket.id}
                     ticket={ticket}
                     assignee={ticket.assignee_id ? names.get(ticket.assignee_id) : undefined}
-                    draggable={!board.archived}
+                    team={board.teams.length > 1 ? teamNames.get(ticket.team_id) : undefined}
+                    draggable={board.can_edit}
                     dragging={draggingId === ticket.id}
                     dropBefore={droppingHere && dropTarget.beforeId === ticket.id}
                     onOpen={openTicket}
@@ -304,7 +317,7 @@ function BoardView({
                   Show more
                 </button>
               )}
-              {!board.archived && (
+              {board.can_edit && (
                 <button
                   type="button"
                   className="secondary"
@@ -324,10 +337,10 @@ function BoardView({
         </div>
       )}
       {dialog && 'ticketId' in dialog && (
-        <TicketDialog teamId={teamId} board={board} ticketId={dialog.ticketId} onClose={closeDialog} />
+        <TicketDialog board={board} ticketId={dialog.ticketId} onClose={closeDialog} />
       )}
       {dialog && 'newIn' in dialog && (
-        <NewTicketDialog teamId={teamId} board={board} columnId={dialog.newIn} onClose={closeDialog} />
+        <NewTicketDialog board={board} columnId={dialog.newIn} onClose={closeDialog} />
       )}
     </>
   )

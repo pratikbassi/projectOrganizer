@@ -1,0 +1,14 @@
+website_platform:
+  project: website
+  team: platform
+  access: editor
+
+retired_platform:
+  project: retired
+  team: platform
+  access: editor
+
+secret_rivals:
+  project: secret
+  team: rivals
+  access: editor

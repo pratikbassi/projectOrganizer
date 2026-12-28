@@ -1,42 +1,70 @@
-import { Link, Navigate, NavLink, Outlet } from 'react-router'
+import { useState, type ReactNode } from 'react'
+import { Link, Navigate, NavLink, Outlet, useNavigate } from 'react-router'
+import { Dialog } from '@/components/Dialog'
+import { Field, Form } from '@/components/Form'
 import { QueryState } from '@/components/QueryState'
-import { useSession, useSignOut } from '@/lib/session'
+import { useLiveTeams } from '@/lib/live'
+import { useSession, useSignOut, type Team, type User } from '@/lib/session'
+import { useCreateTeam } from '@/lib/teams'
 
 export function SignedInLayout() {
   const session = useSession()
-  const signOut = useSignOut()
 
   return (
     <QueryState query={session}>
-      {({ user, teams }) =>
-        user ? (
-          <>
-            <header className="top-bar">
-              <Link to="/" className="brand">
-                Project Organizer
-              </Link>
-              {teams.length > 1 && (
-                <nav aria-label="Teams">
-                  {teams.map((team) => (
-                    <NavLink key={team.id} to={`/teams/${team.id}`}>
-                      {team.name}
-                    </NavLink>
-                  ))}
-                </nav>
-              )}
-              <span className="account">{user.name}</span>
-              <button type="button" className="secondary" onClick={() => signOut.mutate()} disabled={signOut.isPending}>
-                Sign out
-              </button>
-            </header>
-            <main className="page">
-              <Outlet />
-            </main>
-          </>
-        ) : (
-          <Navigate to="/sign-in" replace />
-        )
-      }
+      {({ user, teams }) => (user ? <SignedInApp user={user} teams={teams} /> : <Navigate to="/sign-in" replace />)}
     </QueryState>
   )
+}
+
+function SignedInApp({ user, teams }: { user: User; teams: Team[] }) {
+  const signOut = useSignOut()
+  const navigate = useNavigate()
+  const [creatingTeam, setCreatingTeam] = useState(false)
+  const createTeam = useCreateTeam((team) => {
+    setCreatingTeam(false)
+    navigate(`/teams/${team.id}`)
+  })
+
+  return (
+    <LiveTeams teamIds={teams.map((team) => team.id)}>
+      <header className="top-bar">
+        <Link to="/" className="brand">
+          Project Organizer
+        </Link>
+        <nav aria-label="Teams">
+          {teams.map((team) => (
+            <NavLink key={team.id} to={`/teams/${team.id}`}>
+              {team.name}
+            </NavLink>
+          ))}
+          <NavLink to="/progress">Progress</NavLink>
+        </nav>
+        <button type="button" className="secondary" onClick={() => setCreatingTeam(true)}>
+          Create team
+        </button>
+        <span className="account">{user.name}</span>
+        <button type="button" className="secondary" onClick={() => signOut.mutate()} disabled={signOut.isPending}>
+          Sign out
+        </button>
+      </header>
+      <main className="page">
+        <Outlet />
+      </main>
+      {creatingTeam && (
+        <Dialog title="Create team" onClose={() => setCreatingTeam(false)}>
+          {(close) => (
+            <Form mutation={createTeam} submitLabel="Create team" onSuccess={close}>
+              <Field label="Team name" name="name" autoComplete="organization" />
+            </Form>
+          )}
+        </Dialog>
+      )}
+    </LiveTeams>
+  )
+}
+
+function LiveTeams({ teamIds, children }: { teamIds: number[]; children: ReactNode }) {
+  useLiveTeams(teamIds)
+  return children
 }

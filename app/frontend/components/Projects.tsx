@@ -26,7 +26,7 @@ export function Projects({ teamId }: { teamId: number }) {
   )
 }
 
-export function ProjectFields({ project }: { project?: Project }) {
+export function ProjectFields({ project }: { project?: Pick<Project, 'name' | 'description'> }) {
   return (
     <>
       <Field label="Project name" name="name" autoComplete="off" defaultValue={project?.name} />
@@ -49,6 +49,7 @@ function ProjectList({ teamId, archived }: { teamId: number; archived: boolean }
               <li key={project.id}>
                 <div className="person">
                   <Link to={`/teams/${teamId}/projects/${project.id}`}>{project.name}</Link>
+                  {project.shared && <span className="muted">Shared from {project.team_name}</span>}
                   {project.description && <span className="muted">{project.description}</span>}
                 </div>
               </li>

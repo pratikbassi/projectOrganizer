@@ -16,7 +16,7 @@ class Api::Teams::ProjectsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "shows a project with its columns" do
-    get api_team_project_path(@team, @project)
+    get api_project_path(@project)
     assert_equal "Website", response.parsed_body["name"]
     assert_equal [ "To Do", "Done" ], response.parsed_body["columns"].pluck("name")
   end
@@ -26,14 +26,14 @@ class Api::Teams::ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_response :created
     project = @team.projects.find(response.parsed_body["id"])
 
-    patch api_team_project_path(@team, project), params: { name: "Phone app", description: "iOS first" }, as: :json
+    patch api_project_path(project), params: { name: "Phone app", description: "iOS first" }, as: :json
     assert_response :ok
     assert_equal [ "Phone app", "iOS first" ], project.reload.values_at(:name, :description)
 
-    post archive_api_team_project_path(@team, project)
+    post archive_api_project_path(project)
     assert_equal true, response.parsed_body["archived"]
 
-    post restore_api_team_project_path(@team, project)
+    post restore_api_project_path(project)
     assert_equal false, response.parsed_body["archived"]
   end
 
@@ -46,9 +46,9 @@ class Api::Teams::ProjectsControllerTest < ActionDispatch::IntegrationTest
   test "hides other teams' projects" do
     get api_team_projects_path(teams(:rivals))
     assert_response :not_found
-    get api_team_project_path(@team, projects(:secret))
+    get api_project_path(projects(:secret))
     assert_response :not_found
-    post archive_api_team_project_path(@team, projects(:secret))
+    post archive_api_project_path(projects(:secret))
     assert_response :not_found
   end
 end

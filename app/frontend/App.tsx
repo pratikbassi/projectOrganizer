@@ -8,6 +8,7 @@ import { AcceptInvitation } from '@/pages/AcceptInvitation'
 import { CompleteSignUp } from '@/pages/CompleteSignUp'
 import { ForgotPassword, SignUp } from '@/pages/EmailLinkRequest'
 import { Home } from '@/pages/Home'
+import { ProgressPage } from '@/pages/ProgressPage'
 import { ProjectPage } from '@/pages/ProjectPage'
 import { ResetPassword } from '@/pages/ResetPassword'
 import { SignIn } from '@/pages/SignIn'
@@ -20,6 +21,7 @@ export function App() {
         <Routes>
           <Route element={<SignedInLayout />}>
             <Route index element={<Home />} />
+            <Route path="progress" element={<ProgressPage />} />
             <Route path="teams/:teamId" element={<TeamLayout />}>
               <Route index element={<TeamPage />} />
               <Route path="projects/:projectId" element={<ProjectPage />} />

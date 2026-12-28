@@ -26,6 +26,10 @@ class Column < ApplicationRecord
   end
 
   private
+    def broadcast_teams
+      project.teams
+    end
+
     def team_change
       { changed: "projects", project_id: }
     end

@@ -1,9 +1,8 @@
-class Api::Teams::TicketsController < Api::Teams::BaseController
-  include Api::Teams::ProjectScoped
-
-  SUMMARY_FIELDS = %i[ id title column_id position assignee_id priority due_on comments_count ].freeze
+class Api::Projects::TicketsController < Api::Projects::BaseController
+  SUMMARY_FIELDS = %i[ id title column_id position assignee_id team_id priority due_on comments_count ].freeze
   PAGE_LIMIT = 40
 
+  before_action :require_edit, only: %i[ create update destroy ]
   before_action :require_active_project, only: %i[ create update destroy ]
   before_action :set_ticket, only: %i[ show update destroy ]
 
@@ -18,6 +17,7 @@ class Api::Teams::TicketsController < Api::Teams::BaseController
 
   def create
     ticket = @project.tickets.new(ticket_params)
+    ticket.team_id ||= default_team_id
     saved = @project.with_lock { ticket.save }
 
     if saved
@@ -51,26 +51,28 @@ class Api::Teams::TicketsController < Api::Teams::BaseController
     end
 
     def ticket_params
-      params.permit(:title, :description, :column_id, :assignee_id, :priority, :due_on)
+      params.permit(:title, :description, :column_id, :assignee_id, :team_id, :priority, :due_on)
     end
 
     def ticket_json(ticket)
-      ticket.slice(*SUMMARY_FIELDS, :description)
+      ticket.slice(*SUMMARY_FIELDS, :description).merge(blocked: ticket.blocked?)
     end
 
     def ticket_page
       tickets = []
       next_ids = {}
+      scope = matching_tickets
       columns_to_load.each do |column|
-        page, next_id = column_page(column)
+        page, next_id = column_page(scope, column)
         tickets.concat(page)
         next_ids[column.id.to_s] = next_id
       end
 
+      blocked = Ticket.blocked_ids(tickets.map(&:id)).to_set
       {
-        tickets: tickets.map { it.slice(SUMMARY_FIELDS) },
+        tickets: tickets.map { it.slice(SUMMARY_FIELDS).merge(blocked: blocked.include?(it.id)) },
         counts: column_counts,
-        matching: matching_tickets.count,
+        matching: scope.count,
         total: @project.tickets.count,
         next_ids:
       }
@@ -80,8 +82,8 @@ class Api::Teams::TicketsController < Api::Teams::BaseController
       params[:column_id].present? ? @project.columns.where(id: params[:column_id]) : @project.columns
     end
 
-    def column_page(column)
-      scope = matching_tickets.select(SUMMARY_FIELDS).where(column_id: column.id).order(:position, :id)
+    def column_page(matching, column)
+      scope = matching.select(SUMMARY_FIELDS).where(column_id: column.id).order(:position, :id)
       scope = after_ticket(scope, column) if params[:after_id].present?
       records = scope.limit(page_limit + 1).to_a
       [ records.first(page_limit), records[page_limit]&.id ]
@@ -93,10 +95,13 @@ class Api::Teams::TicketsController < Api::Teams::BaseController
     end
 
     def matching_tickets
-      tickets = search_tickets(@project.tickets)
-      tickets = filter_assignee(tickets)
-      tickets = tickets.where(priority: params[:priority]) if Ticket.priorities.key?(params[:priority].to_s)
-      filter_due(tickets)
+      @matching_tickets ||= begin
+        tickets = search_tickets(@project.tickets)
+        tickets = filter_assignee(tickets)
+        tickets = tickets.where(team_id: params[:team_id]) if params[:team_id].to_s.match?(/\A\d+\z/)
+        tickets = tickets.where(priority: params[:priority]) if Ticket.priorities.key?(params[:priority].to_s)
+        filter_due(tickets)
+      end
     end
 
     def search_tickets(tickets)
@@ -131,5 +136,13 @@ class Api::Teams::TicketsController < Api::Teams::BaseController
 
     def page_limit
       (params[:limit].presence || PAGE_LIMIT).to_i.clamp(1, 100)
+    end
+
+    def default_team_id
+      team_ids = Current.user.memberships.where(team_id: @project.project_teams.select(:team_id)).pluck(:team_id)
+      return team_ids.first if team_ids.one?
+      return @project.team_id if team_ids.include?(@project.team_id)
+
+      team_ids.first || @project.team_id
     end
 end

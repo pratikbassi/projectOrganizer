@@ -103,6 +103,10 @@ section {
   margin-left: auto;
 }
 
+.top-bar .secondary {
+  min-height: 2.25rem;
+}
+
 .form {
   display: grid;
   gap: 1rem;

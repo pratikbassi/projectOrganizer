@@ -1,22 +1,24 @@
-import { MemberOptions, PriorityOptions } from '@/components/BoardOptions'
+import { MemberOptions, PriorityOptions, TeamOptions } from '@/components/BoardOptions'
 import {
   emptyFilters,
   filtersActive,
   type AssigneeFilter,
   type DueFilter,
   type PriorityFilter,
+  type TeamFilter,
   type TicketFilters,
 } from '@/lib/projects'
 
 type Props = {
   filters: TicketFilters
   members?: { user_id: number; name: string }[]
+  teams?: { id: number; name: string }[]
   matching: number
   total: number
   onChange: (filters: TicketFilters) => void
 }
 
-export function BoardFilters({ filters, members, matching, total, onChange }: Props) {
+export function BoardFilters({ filters, members, teams, matching, total, onChange }: Props) {
   const set = (patch: Partial<TicketFilters>) => onChange({ ...filters, ...patch })
   const active = filtersActive(filters)
 
@@ -44,6 +46,15 @@ export function BoardFilters({ filters, members, matching, total, onChange }: Pr
           {members && <MemberOptions members={members} />}
         </select>
       </label>
+      {teams && teams.length > 1 && (
+        <label className="field">
+          Team
+          <select value={filters.team} onChange={(event) => set({ team: event.target.value as TeamFilter })}>
+            <option value="">Any team</option>
+            <TeamOptions teams={teams} />
+          </select>
+        </label>
+      )}
       <label className="field">
         Priority
         <select

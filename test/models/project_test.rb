@@ -21,8 +21,9 @@ class ProjectTest < ActiveSupport::TestCase
   end
 
   test "tells the team when it changes" do
-    assert_broadcast_on(TeamChannel.broadcasting_for(teams(:platform)), changed: "projects") do
-      projects(:website).update!(name: "Renamed")
+    project = projects(:website)
+    assert_broadcast_on(TeamChannel.broadcasting_for(teams(:platform)), changed: "projects", project_id: project.id) do
+      project.update!(name: "Renamed")
     end
   end
 end

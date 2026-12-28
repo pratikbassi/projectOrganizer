@@ -54,12 +54,12 @@ The initial release. One team can plan and track its work from start to finish.
 
 Several teams can work toward a shared outcome.
 
-- Support multiple teams, with people able to belong to more than one
-- Share a project across teams
-- Show which team owns each ticket
-- Mark tickets as blocked by or related to another team's work
-- See progress across teams in one view
-- Control who can view and edit each project
+- [x] Support multiple teams, with people able to belong to more than one
+- [x] Share a project across teams
+- [x] Show which team owns each ticket
+- [x] Mark tickets as blocked by or related to another team's work
+- [x] See progress across teams in one view
+- [x] Control who can view and edit each project
 
 ### Phase 3: Overlap Detection
 
@@ -76,7 +76,7 @@ Overlaps are suggestions. People always decide what to do about them.
 
 These are left out deliberately to keep the first release small:
 
-- Multi-team features and overlap detection
+- Overlap detection
 - Sprints, story points, and burndown charts
 - Time tracking
 - Custom workflows and automation rules
@@ -104,7 +104,7 @@ Install dependencies, prepare the database, and start the app:
 bin/setup
 ```
 
-After the first run, start the app with `bin/dev`. Restart it whenever gems are added or updated.
+After the first run, start the app with `bin/dev`. On this WSL checkout, `./start-dev.sh` selects the Ruby and Node versions and then runs `bin/dev`. Restart it whenever gems are added or updated.
 
 ### Create your first account
 
@@ -120,7 +120,8 @@ You're the owner of the new team, so you can invite other people from its page. 
 2. Open it to see its board, which starts with To Do, In Progress, and Done columns.
 3. Choose **Add ticket** in a column. Drag a ticket to move or reorder it, or select it to edit, delete, or change its column.
 4. Choose **Edit columns** to add, rename, reorder, or delete columns. A column must be empty before it can be deleted, and a board always keeps at least one column.
-5. Open a ticket to read it and leave comments. Search and the assignee, priority, and due filters sit above the board. A long column shows more tickets on request.
+5. Open a ticket to read it and leave comments. Search and the assignee, team, priority, and due filters sit above the board. A long column shows more tickets on request.
+6. Choose **Share** to give another team view or edit access. Shared projects show up on that team's page. **Progress** in the top bar shows ticket counts across the projects you can open.
 
 ### Run the tests
 
@@ -129,6 +130,7 @@ Run all checks and tests with `bin/ci`. Browser tests run separately with `bin/r
 ## Development Notes
 
 - **Team data stays private.** Controllers for a team's data inherit from `Api::Teams::BaseController`, which loads the team through the signed-in user. Other teams' records return "not found".
+- **Shared projects have their own door.** Board, ticket, comment, and column calls go through `/api/projects/:project_id`. A person can open that project when they belong to a team on it. Other teams' private projects still look like they don't exist.
 - **Live updates send no data.** Models that include `BroadcastsTeamChanges` tell open pages what changed, and those pages refetch it through the API. Ticket changes also name their project, so only that board refetches.
 - **Boards stay light.** The ticket list leaves out descriptions, which load when a ticket is opened.
 - **Edits send only changed fields.** Two people can edit different fields of a ticket without undoing each other's work.
@@ -153,4 +155,4 @@ The app sends sign-up, invitation and password reset emails through any provider
 
 ## Status
 
-Phase 1 is done. One team can plan and track its work from start to finish, including comments, search, and filters. Phase 2 is next: several teams working toward a shared outcome.
+Phase 2 is done. Several teams can share a project, own tickets, link work, and see progress together. Phase 3 is next: flag overlapping work between teams.

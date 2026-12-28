@@ -1,9 +1,8 @@
-class Api::Teams::CommentsController < Api::Teams::BaseController
-  include Api::Teams::ProjectScoped
-
+class Api::Projects::CommentsController < Api::Projects::BaseController
   PAGE_LIMIT = 50
 
   before_action :set_ticket
+  before_action :require_edit, only: %i[ create update destroy ]
   before_action :require_active_project, only: %i[ create update destroy ]
   before_action :set_comment, only: %i[ update destroy ]
   before_action :require_author, only: %i[ update destroy ]

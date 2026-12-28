@@ -10,9 +10,10 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_28_070000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_28_161000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+  enable_extension "pg_trgm"
 
   create_table "columns", force: :cascade do |t|
     t.bigint "project_id", null: false
@@ -55,6 +56,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_28_070000) do
     t.index ["user_id"], name: "index_memberships_on_user_id"
   end
 
+  create_table "project_teams", force: :cascade do |t|
+    t.bigint "project_id", null: false
+    t.bigint "team_id", null: false
+    t.string "access", default: "editor", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["project_id", "team_id"], name: "index_project_teams_on_project_id_and_team_id", unique: true
+    t.index ["project_id"], name: "index_project_teams_on_project_id"
+    t.index ["team_id"], name: "index_project_teams_on_team_id"
+  end
+
   create_table "projects", force: :cascade do |t|
     t.bigint "team_id", null: false
     t.string "name", null: false
@@ -81,6 +93,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_28_070000) do
     t.datetime "updated_at", null: false
   end
 
+  create_table "ticket_links", force: :cascade do |t|
+    t.bigint "from_ticket_id", null: false
+    t.bigint "to_ticket_id", null: false
+    t.string "kind", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["from_ticket_id", "to_ticket_id", "kind"], name: "index_ticket_links_on_from_ticket_id_and_to_ticket_id_and_kind", unique: true
+    t.index ["from_ticket_id"], name: "index_ticket_links_on_from_ticket_id"
+    t.index ["to_ticket_id"], name: "index_ticket_links_on_to_ticket_id"
+  end
+
   create_table "tickets", force: :cascade do |t|
     t.bigint "project_id", null: false
     t.bigint "column_id", null: false
@@ -93,10 +116,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_28_070000) do
     t.datetime "updated_at", null: false
     t.bigint "position", null: false
     t.integer "comments_count", default: 0, null: false
+    t.bigint "team_id", null: false
     t.index ["assignee_id"], name: "index_tickets_on_assignee_id"
     t.index ["column_id", "position"], name: "index_tickets_on_column_id_and_position", unique: true
     t.index ["column_id"], name: "index_tickets_on_column_id"
+    t.index ["description"], name: "index_tickets_on_description_trgm", opclass: :gin_trgm_ops, using: :gin
     t.index ["project_id", "column_id", "position"], name: "index_tickets_on_project_id_and_column_id_and_position"
+    t.index ["team_id"], name: "index_tickets_on_team_id"
+    t.index ["title"], name: "index_tickets_on_title_trgm", opclass: :gin_trgm_ops, using: :gin
   end
 
   create_table "users", force: :cascade do |t|
@@ -115,9 +142,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_28_070000) do
   add_foreign_key "invitations", "users", column: "invited_by_id"
   add_foreign_key "memberships", "teams"
   add_foreign_key "memberships", "users"
+  add_foreign_key "project_teams", "projects"
+  add_foreign_key "project_teams", "teams"
   add_foreign_key "projects", "teams"
   add_foreign_key "sessions", "users"
+  add_foreign_key "ticket_links", "tickets", column: "from_ticket_id", on_delete: :cascade
+  add_foreign_key "ticket_links", "tickets", column: "to_ticket_id", on_delete: :cascade
   add_foreign_key "tickets", "columns"
   add_foreign_key "tickets", "projects"
+  add_foreign_key "tickets", "teams"
   add_foreign_key "tickets", "users", column: "assignee_id", on_delete: :nullify
 end

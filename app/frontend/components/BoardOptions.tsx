@@ -15,3 +15,11 @@ export function MemberOptions({ members }: { members: { user_id: number; name: s
     </option>
   ))
 }
+
+export function TeamOptions({ teams }: { teams: { id: number; name: string }[] }) {
+  return teams.map((team) => (
+    <option key={team.id} value={team.id}>
+      {team.name}
+    </option>
+  ))
+}

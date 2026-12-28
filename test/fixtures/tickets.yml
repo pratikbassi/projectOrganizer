@@ -1,6 +1,7 @@
 homepage:
   project: website
   column: website_todo
+  team: platform
   assignee: marcus
   title: Redesign the homepage
   description: Start with the header
@@ -12,18 +13,21 @@ homepage:
 copy:
   project: website
   column: website_todo
+  team: platform
   title: Update the copy
   position: 2097152
 
 old_work:
   project: retired
   column: retired_todo
+  team: platform
   title: Old work
   position: 1048576
 
 secret_plan:
   project: secret
   column: secret_todo
+  team: rivals
   assignee: rita
   title: Secret plan
   position: 1048576

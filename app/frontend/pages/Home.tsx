@@ -1,16 +1,32 @@
-import { Navigate, useNavigate } from 'react-router'
+import { Link, Navigate, useNavigate } from 'react-router'
 import { Field, Form } from '@/components/Form'
 import { useSession } from '@/lib/session'
 import { useCreateTeam } from '@/lib/teams'
 
-/** Opens the first team, or offers to create one for people who have left all of theirs. */
+/** Opens the only team, lists several, or offers to create one for people who have left all of theirs. */
 export function Home() {
   const navigate = useNavigate()
   const { data: session } = useSession()
   const createTeam = useCreateTeam((team) => navigate(`/teams/${team.id}`))
-  const team = session?.teams[0]
+  const teams = session?.teams ?? []
 
-  if (team) return <Navigate to={`/teams/${team.id}`} replace />
+  if (teams.length === 1) return <Navigate to={`/teams/${teams[0].id}`} replace />
+
+  if (teams.length > 1) {
+    return (
+      <section>
+        <h1>Your teams</h1>
+        <ul className="list">
+          {teams.map((team) => (
+            <li key={team.id}>
+              <Link to={`/teams/${team.id}`}>{team.name}</Link>
+            </li>
+          ))}
+        </ul>
+        <CreateTeamForm mutation={createTeam} />
+      </section>
+    )
+  }
 
   return (
     <section>
@@ -20,5 +36,20 @@ export function Home() {
         <Field label="Team name" name="name" autoComplete="organization" />
       </Form>
     </section>
+  )
+}
+
+function CreateTeamForm({
+  mutation,
+}: {
+  mutation: { mutate: (values: { name: string }, options?: { onSuccess: () => void }) => void; isPending: boolean; error: Error | null }
+}) {
+  return (
+    <>
+      <h2>Create a team</h2>
+      <Form mutation={mutation} submitLabel="Create team">
+        <Field label="Team name" name="name" autoComplete="organization" />
+      </Form>
+    </>
   )
 }

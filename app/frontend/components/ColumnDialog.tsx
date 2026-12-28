@@ -4,13 +4,12 @@ import { api } from '@/lib/api'
 import { useColumnMutation, type Board, type Column } from '@/lib/projects'
 
 type Props = {
-  teamId: number
   board: Board
   onClose: () => void
 }
 
-export function ColumnDialog({ teamId, board, onClose }: Props) {
-  const create = useColumnMutation(teamId, board.id, (path, values: object) => api('POST', path, values))
+export function ColumnDialog({ board, onClose }: Props) {
+  const create = useColumnMutation(board.id, (path, values: object) => api('POST', path, values))
 
   return (
     <Dialog title="Edit columns" onClose={onClose}>
@@ -20,7 +19,6 @@ export function ColumnDialog({ teamId, board, onClose }: Props) {
             {board.columns.map((column, index) => (
               <ColumnRow
                 key={column.id}
-                teamId={teamId}
                 board={board}
                 column={column}
                 index={index}
@@ -39,21 +37,20 @@ export function ColumnDialog({ teamId, board, onClose }: Props) {
 }
 
 type RowProps = {
-  teamId: number
   board: Board
   column: Column
   index: number
   ticketCount: number
 }
 
-function ColumnRow({ teamId, board, column, index, ticketCount }: RowProps) {
-  const save = useColumnMutation(teamId, board.id, (path, values: object) =>
+function ColumnRow({ board, column, index, ticketCount }: RowProps) {
+  const save = useColumnMutation(board.id, (path, values: object) =>
     api('PATCH', `${path}/${column.id}`, changedValues(column, values)),
   )
-  const move = useColumnMutation(teamId, board.id, (path, before_id: number | null) =>
+  const move = useColumnMutation(board.id, (path, before_id: number | null) =>
     api('PATCH', `${path}/${column.id}`, { before_id }),
   )
-  const remove = useColumnMutation(teamId, board.id, (path) => api('DELETE', `${path}/${column.id}`))
+  const remove = useColumnMutation(board.id, (path) => api('DELETE', `${path}/${column.id}`))
   const lastColumn = board.columns.length === 1
   const canDelete = !lastColumn && ticketCount === 0
   const actionError = move.error ?? remove.error
