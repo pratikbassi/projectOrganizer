@@ -40,6 +40,9 @@ class TicketTest < ActiveSupport::TestCase
     tickets(:copy).move_to!(column_id: columns(:website_done).id)
     assert_equal columns(:website_done), tickets(:copy).reload.column
     assert_equal [ tickets(:copy) ], columns(:website_done).tickets.order(:position, :id)
+
+    tickets(:homepage).move_to!(column_id: columns(:website_done).id, before_id: tickets(:copy).id)
+    assert_equal [ tickets(:homepage), tickets(:copy) ], columns(:website_done).tickets.order(:position, :id)
   end
 
   test "appends a ticket when its column changes without a new place" do

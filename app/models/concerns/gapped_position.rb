@@ -37,6 +37,8 @@ module GappedPosition
 
     def already_in_place?(ordered, before)
       current_index = ordered.index { it.id == id }
+      return false if current_index.nil?
+
       desired_index = before ? ordered.index { it.id == before.id } : ordered.size
       desired_index -= 1 if before && current_index < desired_index
       current_index == desired_index

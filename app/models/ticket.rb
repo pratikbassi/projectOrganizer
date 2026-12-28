@@ -30,7 +30,7 @@ class Ticket < ApplicationRecord
 
       before = find_before_ticket(target, before_id)
       ordered = target.tickets.order(:position, :id).to_a
-      return self if column_id == target.id && already_in_place?(ordered, before)
+      return self if self.column_id == target.id && already_in_place?(ordered, before)
 
       self.column = target
       self.position = position_among(ordered.reject { it.id == id }, before, -> { reloaded_siblings(target) })

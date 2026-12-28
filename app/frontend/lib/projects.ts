@@ -157,12 +157,7 @@ export function useCommentMutation<Values = void>(
       await queryClient.invalidateQueries({ queryKey: commentsKey(teamId, projectId, ticketId) })
       const ticket = await refreshTicketCount(teamId, projectId, ticketId)
       queryClient.setQueriesData<TicketPage>({ queryKey: teamKey(teamId, 'tickets', projectId) }, (page) =>
-        page && {
-          ...page,
-          tickets: page.tickets.map((item) =>
-            item.id === ticketId ? { ...item, comments_count: ticket.comments_count } : item,
-          ),
-        },
+        withCommentCount(page, ticketId, ticket.comments_count),
       )
     },
   })
@@ -220,6 +215,15 @@ export async function loadMoreComments(teamId: number, projectId: number, ticket
 
 export async function refreshTicketCount(teamId: number, projectId: number, ticketId: number) {
   return api<TicketDetails>('GET', `${ticketsPath(teamId, projectId)}/${ticketId}`)
+}
+
+/** Updates a ticket's comment count on a board page. Other cached ticket records are left alone. */
+export function withCommentCount(page: TicketPage | undefined, ticketId: number, commentsCount: number) {
+  if (!page?.tickets) return page
+  return {
+    ...page,
+    tickets: page.tickets.map((item) => (item.id === ticketId ? { ...item, comments_count: commentsCount } : item)),
+  }
 }
 
 /** Reorders a board list so a ticket sits in front of `before_id`, or at the end of its column. */

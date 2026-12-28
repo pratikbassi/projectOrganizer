@@ -1,7 +1,7 @@
 import { createConsumer } from '@rails/actioncable'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { commentsKey, refreshTicketCount, type TicketPage } from '@/lib/projects'
+import { commentsKey, refreshTicketCount, withCommentCount, type TicketPage } from '@/lib/projects'
 import { sessionKey } from '@/lib/session'
 import { teamKey, type TeamList } from '@/lib/teams'
 
@@ -42,13 +42,7 @@ export function useLiveTeam(teamId: number) {
             refreshTicketCount(teamId, project_id, ticket_id).then((ticket) => {
               queryClient.setQueriesData<TicketPage>(
                 { queryKey: teamKey(teamId, 'tickets', project_id) },
-                (page) =>
-                  page && {
-                    ...page,
-                    tickets: page.tickets.map((item) =>
-                      item.id === ticket_id ? { ...item, comments_count: ticket.comments_count } : item,
-                    ),
-                  },
+                (page) => withCommentCount(page, ticket_id, ticket.comments_count),
               )
             })
             return
