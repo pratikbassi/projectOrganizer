@@ -37,6 +37,7 @@ export function useBoard(teamId: number, projectId: number) {
 }
 
 const ticketsPath = (teamId: number, projectId: number) => `/teams/${teamId}/projects/${projectId}/tickets`
+const columnsPath = (teamId: number, projectId: number) => `/teams/${teamId}/projects/${projectId}/columns`
 
 export function useTickets(teamId: number, projectId: number) {
   return useQuery({
@@ -62,6 +63,17 @@ export function useTicketMutation<Values = void>(
 ) {
   return useRefreshingMutation(teamKey(teamId, 'tickets', projectId), (values: Values) =>
     request(ticketsPath(teamId, projectId), values),
+  )
+}
+
+/** Runs a change to a board's columns, then refreshes that board. */
+export function useColumnMutation<Values = void>(
+  teamId: number,
+  projectId: number,
+  request: (path: string, values: Values) => Promise<unknown>,
+) {
+  return useRefreshingMutation(teamKey(teamId, 'projects', projectId), (values: Values) =>
+    request(columnsPath(teamId, projectId), values),
   )
 }
 

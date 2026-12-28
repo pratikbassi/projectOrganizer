@@ -291,6 +291,29 @@ dialog > .close {
   list-style: none;
 }
 
+.column-editor {
+  display: grid;
+  gap: 1rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.column-editor li {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.column-editor .form.inline {
+  margin: 0;
+}
+
+.column-editor .actions {
+  margin-left: 0;
+}
+
 /* Skips drawing tickets that are scrolled out of view, so long boards stay fast. */
 .ticket {
   content-visibility: auto;

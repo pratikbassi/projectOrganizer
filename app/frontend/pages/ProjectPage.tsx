@@ -1,5 +1,6 @@
 import { memo, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { Link, useParams } from 'react-router'
+import { ColumnDialog } from '@/components/ColumnDialog'
 import { Dialog } from '@/components/Dialog'
 import { changedValues, ErrorMessage, Form } from '@/components/Form'
 import { ProjectFields } from '@/components/Projects'
@@ -13,7 +14,6 @@ import {
   useMoveTicket,
   useTickets,
   type Board,
-  type Project,
   type Ticket,
 } from '@/lib/projects'
 import { useMemberships, useTeamMutation } from '@/lib/teams'
@@ -35,7 +35,7 @@ export function ProjectPage() {
       <QueryState query={board}>
         {(project) => (
           <>
-            <ProjectHeader teamId={team.id} project={project} />
+            <ProjectHeader teamId={team.id} board={project} tickets={tickets.data} />
             <QueryState query={tickets}>
               {(list) => <BoardView key={project.id} teamId={team.id} board={project} tickets={list} />}
             </QueryState>
@@ -46,21 +46,32 @@ export function ProjectPage() {
   )
 }
 
-function ProjectHeader({ teamId, project }: { teamId: number; project: Project }) {
+function ProjectHeader({ teamId, board, tickets }: { teamId: number; board: Board; tickets?: Ticket[] }) {
   const [isEditing, setIsEditing] = useState(false)
+  const [isEditingColumns, setIsEditingColumns] = useState(false)
   const toggleArchived = useTeamMutation(teamId, 'projects', (path) =>
-    api('POST', `${path}/${project.id}/${project.archived ? 'restore' : 'archive'}`),
+    api('POST', `${path}/${board.id}/${board.archived ? 'restore' : 'archive'}`),
   )
+  const ticketCounts = useMemo(() => {
+    const counts = new Map<number, number>()
+    for (const ticket of tickets ?? []) counts.set(ticket.column_id, (counts.get(ticket.column_id) ?? 0) + 1)
+    return counts
+  }, [tickets])
 
   return (
     <header className="project-header">
-      <h1>{project.name}</h1>
-      {project.archived && <span className="badge">Archived</span>}
+      <h1>{board.name}</h1>
+      {board.archived && <span className="badge">Archived</span>}
       <div className="actions">
-        {!project.archived && (
-          <button type="button" className="secondary" onClick={() => setIsEditing(true)}>
-            Edit project
-          </button>
+        {!board.archived && (
+          <>
+            <button type="button" className="secondary" onClick={() => setIsEditing(true)}>
+              Edit project
+            </button>
+            <button type="button" className="secondary" onClick={() => setIsEditingColumns(true)}>
+              Edit columns
+            </button>
+          </>
         )}
         <button
           type="button"
@@ -68,17 +79,26 @@ function ProjectHeader({ teamId, project }: { teamId: number; project: Project }
           disabled={toggleArchived.isPending}
           onClick={() => toggleArchived.mutate()}
         >
-          {project.archived ? 'Restore project' : 'Archive project'}
+          {board.archived ? 'Restore project' : 'Archive project'}
         </button>
       </div>
-      {project.description && <p className="muted">{project.description}</p>}
+      {board.description && <p className="muted">{board.description}</p>}
       {toggleArchived.error && <ErrorMessage error={toggleArchived.error} />}
-      {isEditing && <EditProjectDialog teamId={teamId} project={project} onClose={() => setIsEditing(false)} />}
+      {isEditing && <EditProjectDialog teamId={teamId} project={board} onClose={() => setIsEditing(false)} />}
+      {isEditingColumns && (
+        <ColumnDialog
+          teamId={teamId}
+          board={board}
+          ticketCounts={ticketCounts}
+          ticketsLoaded={tickets !== undefined}
+          onClose={() => setIsEditingColumns(false)}
+        />
+      )}
     </header>
   )
 }
 
-function EditProjectDialog({ teamId, project, onClose }: { teamId: number; project: Project; onClose: () => void }) {
+function EditProjectDialog({ teamId, project, onClose }: { teamId: number; project: Board; onClose: () => void }) {
   const [initial] = useState(project)
   const save = useTeamMutation(teamId, 'projects', (path, values: object) =>
     api('PATCH', `${path}/${initial.id}`, changedValues(initial, values)),

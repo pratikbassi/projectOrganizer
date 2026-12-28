@@ -1,19 +1,19 @@
 website_todo:
   project: website
   name: To Do
-  position: 0
+  position: 1048576
 
 website_done:
   project: website
   name: Done
-  position: 1
+  position: 2097152
 
 retired_todo:
   project: retired
   name: To Do
-  position: 0
+  position: 1048576
 
 secret_todo:
   project: secret
   name: To Do
-  position: 0
+  position: 1048576

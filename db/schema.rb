@@ -10,17 +10,17 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_27_214500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_28_031500) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
   create_table "columns", force: :cascade do |t|
     t.bigint "project_id", null: false
     t.string "name", null: false
-    t.integer "position", null: false
+    t.bigint "position", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.index ["project_id", "position"], name: "index_columns_on_project_id_and_position"
+    t.index ["project_id", "position"], name: "index_columns_on_project_id_and_position", unique: true
   end
 
   create_table "invitations", force: :cascade do |t|

@@ -1,8 +1,6 @@
 class Ticket < ApplicationRecord
   include BroadcastsTeamChanges
-
-  # Leave room between tickets so a move usually rewrites only the ticket that moved.
-  POSITION_GAP = 1_048_576
+  include GappedPosition
 
   belongs_to :project
   belongs_to :column
@@ -12,7 +10,6 @@ class Ticket < ApplicationRecord
 
   validates :title, presence: true, length: { maximum: 200 }
   validates :description, length: { maximum: 10_000 }
-  validates :position, presence: true
   validate :column_is_on_the_board, if: :column_id_changed?
   validate :assignee_is_on_the_team, if: -> { assignee_id_changed? && assignee_id }
 
@@ -99,30 +96,7 @@ class Ticket < ApplicationRecord
       midpoint(low, high)
     end
 
-    def gap_exhausted?(low, high)
-      return false if high.nil?
-      return high <= 1 if low.nil?
-
-      high - low <= 1
-    end
-
-    def midpoint(low, high)
-      if low.nil? && high.nil?
-        POSITION_GAP
-      elsif low.nil?
-        high / 2
-      elsif high.nil?
-        low + POSITION_GAP
-      else
-        (low + high) / 2
-      end
-    end
-
-    # Spreads tickets out again when repeated inserts have used up the gap. update_columns
-    # skips callbacks so the board gets one live update from the move that follows.
     def rebalance_column!(column)
-      tickets = column.tickets.order(:position, :id).lock.to_a
-      tickets.each_with_index { |ticket, index| ticket.update_columns(position: -(index + 1)) }
-      tickets.each_with_index { |ticket, index| ticket.update_columns(position: (index + 1) * POSITION_GAP) }
+      rebalance_positions!(column.tickets.order(:position, :id).lock.to_a)
     end
 end

@@ -46,7 +46,7 @@ The initial release. One team can plan and track its work from start to finish.
 - [x] Create, edit, and delete tickets
 - [x] Give tickets a title, description, assignee, priority, and due date
 - [x] Drag tickets between columns and reorder them within a column
-- [ ] Customize a board's columns
+- [x] Customize a board's columns
 - [ ] Comment on tickets
 - [ ] Search and filter tickets
 
@@ -119,6 +119,7 @@ You're the owner of the new team, so you can invite other people from its page. 
 1. On the team page, name the project and choose **Create project**. Any team member can do this.
 2. Open it to see its board, which starts with To Do, In Progress, and Done columns.
 3. Choose **Add ticket** in a column. Drag a ticket to move or reorder it, or select it to edit, delete, or change its column.
+4. Choose **Edit columns** to add, rename, reorder, or delete columns. A column must be empty before it can be deleted, and a board always keeps at least one column.
 
 ### Run the tests
 
@@ -131,6 +132,7 @@ Run all checks and tests with `bin/ci`. Browser tests run separately with `bin/r
 - **Boards stay light.** The ticket list leaves out descriptions, which load when a ticket is opened.
 - **Edits send only changed fields.** Two people can edit different fields of a ticket without undoing each other's work.
 - **A drag updates one ticket.** Each ticket stores its place in a column with gaps between positions, so moving it usually rewrites only that ticket. If repeated inserts use up a gap, that column is spread out again in one pass.
+- **Columns use the same gaps.** Reordering a column usually rewrites only that column. A column change tells open boards to refetch the project, the same way a ticket change names its board.
 - **Fixtures load in a fixed order.** Add new fixture tables to the list in `test/test_helper.rb`, after the tables they reference.
 
 ## Email in Production
@@ -148,4 +150,4 @@ The app sends sign-up, invitation and password reset emails through any provider
 
 ## Status
 
-Phase 1 is in progress. Accounts, teams, email invitations, live updates, projects, boards, tickets, and dragging tickets are done. Customizing a board's columns is next.
+Phase 1 is in progress. Accounts, teams, email invitations, live updates, projects, boards, tickets, dragging tickets, and customizing a board's columns are done. Comments are next.

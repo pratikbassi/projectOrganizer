@@ -29,6 +29,8 @@ class Project < ApplicationRecord
 
   private
     def add_default_columns
-      columns.insert_all!(DEFAULT_COLUMNS.each_with_index.map { |name, position| { name:, position: } })
+      columns.insert_all!(DEFAULT_COLUMNS.each_with_index.map { |name, index|
+        { name:, position: (index + 1) * Column::POSITION_GAP }
+      })
     end
 end
