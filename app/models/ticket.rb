@@ -5,6 +5,7 @@ class Ticket < ApplicationRecord
   belongs_to :project
   belongs_to :column
   belongs_to :assignee, class_name: "User", optional: true
+  has_many :comments, -> { order(:created_at, :id) }, dependent: :delete_all
 
   enum :priority, { low: "low", medium: "medium", high: "high" }, default: :medium, validate: true
 

@@ -9,12 +9,16 @@ import { useTeamContext } from '@/components/TeamLayout'
 import { NewTicketDialog, TicketDialog } from '@/components/TicketDialog'
 import { api } from '@/lib/api'
 import {
+  emptyFilters,
+  filtersActive,
   priorities,
+  ticketMatches,
   useBoard,
   useMoveTicket,
   useTickets,
   type Board,
   type Ticket,
+  type TicketFilters,
 } from '@/lib/projects'
 import { useMemberships, useTeamMutation } from '@/lib/teams'
 
@@ -24,7 +28,7 @@ type DropTarget = { columnId: number; beforeId: number | null }
 type OpenDialog = { ticketId: number } | { newIn: number } | null
 
 export function ProjectPage() {
-  const { team } = useTeamContext()
+  const { team, user } = useTeamContext()
   const projectId = Number(useParams().projectId)
   const board = useBoard(team.id, projectId)
   const tickets = useTickets(team.id, projectId)
@@ -37,7 +41,9 @@ export function ProjectPage() {
           <>
             <ProjectHeader teamId={team.id} board={project} tickets={tickets.data} />
             <QueryState query={tickets}>
-              {(list) => <BoardView key={project.id} teamId={team.id} board={project} tickets={list} />}
+              {(list) => (
+                <BoardView key={project.id} teamId={team.id} userId={user.id} board={project} tickets={list} />
+              )}
             </QueryState>
           </>
         )}
@@ -115,24 +121,41 @@ function EditProjectDialog({ teamId, project, onClose }: { teamId: number; proje
   )
 }
 
-function BoardView({ teamId, board, tickets }: { teamId: number; board: Board; tickets: Ticket[] }) {
+function BoardView({
+  teamId,
+  userId,
+  board,
+  tickets,
+}: {
+  teamId: number
+  userId: number
+  board: Board
+  tickets: Ticket[]
+}) {
   const { data: members } = useMemberships(teamId)
   const move = useMoveTicket(teamId, board.id)
   const [dialog, setDialog] = useState<OpenDialog>(null)
+  const [filters, setFilters] = useState<TicketFilters>(emptyFilters)
   const [drag, setDrag] = useState<{ ticketId: number; x: number; y: number } | null>(null)
   const dragged = useRef(false)
   const closeDialog = () => setDialog(null)
+  const today = localDate()
+  const filtering = filtersActive(filters)
 
   const names = useMemo(() => new Map(members?.map((member) => [member.user_id, member.name])), [members])
+  const visibleTickets = useMemo(
+    () => (filtering ? tickets.filter((ticket) => ticketMatches(ticket, filters, { userId, today })) : tickets),
+    [tickets, filters, filtering, userId, today],
+  )
   const ticketsByColumn = useMemo(() => {
     const groups = new Map<number, Ticket[]>()
-    for (const ticket of tickets) {
+    for (const ticket of visibleTickets) {
       const group = groups.get(ticket.column_id)
       if (group) group.push(ticket)
       else groups.set(ticket.column_id, [ticket])
     }
     return groups
-  }, [tickets])
+  }, [visibleTickets])
   const dropTarget = drag ? dropTargetAt(drag.x, drag.y, drag.ticketId) : null
   const draggedTicket = drag ? tickets.find((ticket) => ticket.id === drag.ticketId) : undefined
 
@@ -187,6 +210,14 @@ function BoardView({ teamId, board, tickets }: { teamId: number; board: Board; t
   return (
     <>
       {move.error && <ErrorMessage error={move.error} />}
+      <BoardFilters
+        filters={filters}
+        members={members}
+        matching={visibleTickets.length}
+        total={tickets.length}
+        onChange={setFilters}
+      />
+      {filtering && visibleTickets.length === 0 && <p className="muted">No tickets match these filters.</p>}
       <div className="board">
         {board.columns.map((column) => {
           const columnTickets = ticketsByColumn.get(column.id) ?? []
@@ -278,15 +309,102 @@ const TicketCard = memo(function TicketCard({
           <span className={`badge ${ticket.priority}`}>{priorities[ticket.priority]}</span>
           {ticket.due_on && <span>Due {formatDate(ticket.due_on)}</span>}
           <span>{assignee ?? 'Unassigned'}</span>
+          {ticket.comments_count > 0 && (
+            <span>
+              {ticket.comments_count} {ticket.comments_count === 1 ? 'comment' : 'comments'}
+            </span>
+          )}
         </span>
       </button>
     </li>
   )
 })
 
+function BoardFilters({
+  filters,
+  members,
+  matching,
+  total,
+  onChange,
+}: {
+  filters: TicketFilters
+  members?: { user_id: number; name: string }[]
+  matching: number
+  total: number
+  onChange: (filters: TicketFilters) => void
+}) {
+  const set = (patch: Partial<TicketFilters>) => onChange({ ...filters, ...patch })
+  const active = filtersActive(filters)
+
+  return (
+    <form className="board-filters" onSubmit={(event) => event.preventDefault()}>
+      <label className="field">
+        Search
+        <input
+          type="search"
+          value={filters.query}
+          autoComplete="off"
+          placeholder="Ticket title"
+          onChange={(event) => set({ query: event.target.value })}
+        />
+      </label>
+      <label className="field">
+        Assignee
+        <select value={filters.assignee} onChange={(event) => set({ assignee: event.target.value })}>
+          <option value="">Anyone</option>
+          <option value="me">Me</option>
+          <option value="unassigned">Unassigned</option>
+          {members?.map((member) => (
+            <option key={member.user_id} value={member.user_id}>
+              {member.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
+        Priority
+        <select value={filters.priority} onChange={(event) => set({ priority: event.target.value })}>
+          <option value="">Any</option>
+          {Object.entries(priorities).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
+        Due
+        <select value={filters.due} onChange={(event) => set({ due: event.target.value })}>
+          <option value="">Any</option>
+          <option value="overdue">Overdue</option>
+          <option value="dated">Has a due date</option>
+          <option value="undated">No due date</option>
+        </select>
+      </label>
+      {active && (
+        <button type="button" className="secondary" onClick={() => onChange(emptyFilters)}>
+          Clear filters
+        </button>
+      )}
+      {active && (
+        <p className="muted">
+          Showing {matching} of {total} {total === 1 ? 'ticket' : 'tickets'}
+        </p>
+      )}
+    </form>
+  )
+}
+
 /** Reads the date in local time. Without a time, browsers assume UTC and can show the day before. */
 function formatDate(date: string) {
   return new Date(`${date}T00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+}
+
+function localDate() {
+  const now = new Date()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${now.getFullYear()}-${month}-${day}`
 }
 
 function dropTargetAt(x: number, y: number, draggingId: number): DropTarget | null {

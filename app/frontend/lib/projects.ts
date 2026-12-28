@@ -18,9 +18,51 @@ export type Ticket = {
   assignee_id: number | null
   priority: Priority
   due_on: string | null
+  comments_count: number
 }
 export type TicketDetails = Ticket & { description: string }
 export type TicketMove = { id: number; column_id: number; before_id: number | null }
+export type Comment = {
+  id: number
+  body: string
+  user_id: number
+  author_name: string
+  created_at: string
+  updated_at: string
+}
+
+export type TicketFilters = {
+  query: string
+  assignee: string
+  priority: string
+  due: string
+}
+
+export const emptyFilters: TicketFilters = { query: '', assignee: '', priority: '', due: '' }
+
+export function filtersActive(filters: TicketFilters) {
+  return Boolean(filters.query.trim() || filters.assignee || filters.priority || filters.due)
+}
+
+/** True when a ticket should stay on the board under the current search and filters. */
+export function ticketMatches(
+  ticket: Ticket,
+  filters: TicketFilters,
+  { userId, today }: { userId: number; today: string },
+) {
+  const query = filters.query.trim().toLowerCase()
+  if (query && !ticket.title.toLowerCase().includes(query)) return false
+  if (filters.priority && ticket.priority !== filters.priority) return false
+  if (filters.assignee === 'unassigned' && ticket.assignee_id != null) return false
+  if (filters.assignee === 'me' && ticket.assignee_id !== userId) return false
+  if (filters.assignee && filters.assignee !== 'unassigned' && filters.assignee !== 'me') {
+    if (ticket.assignee_id !== Number(filters.assignee)) return false
+  }
+  if (filters.due === 'overdue' && !(ticket.due_on && ticket.due_on < today)) return false
+  if (filters.due === 'dated' && !ticket.due_on) return false
+  if (filters.due === 'undated' && ticket.due_on) return false
+  return true
+}
 
 export function useProjects(teamId: number, { archived }: { archived: boolean }) {
   return useQuery({
@@ -53,6 +95,30 @@ export function useTicket(teamId: number, projectId: number, ticketId: number) {
     // Forms start from this data, so opening a ticket again must never show an old copy.
     gcTime: 0,
   })
+}
+
+const commentsPath = (teamId: number, projectId: number, ticketId: number) =>
+  `${ticketsPath(teamId, projectId)}/${ticketId}/comments`
+
+export function useComments(teamId: number, projectId: number, ticketId: number) {
+  return useQuery({
+    queryKey: teamKey(teamId, 'tickets', projectId, ticketId, 'comments'),
+    queryFn: () => api<Comment[]>('GET', commentsPath(teamId, projectId, ticketId)),
+    // Opening a ticket again must never show an old copy of its comments.
+    gcTime: 0,
+  })
+}
+
+/** Runs a change to a ticket's comments, then refreshes that board. */
+export function useCommentMutation<Values = void>(
+  teamId: number,
+  projectId: number,
+  ticketId: number,
+  request: (path: string, values: Values) => Promise<unknown>,
+) {
+  return useRefreshingMutation(teamKey(teamId, 'tickets', projectId), (values: Values) =>
+    request(commentsPath(teamId, projectId, ticketId), values),
+  )
 }
 
 /** Runs a change to a board's tickets, then refreshes that board. */

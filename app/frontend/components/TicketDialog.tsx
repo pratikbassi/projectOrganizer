@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Comments } from '@/components/Comments'
 import { Dialog } from '@/components/Dialog'
 import { changedValues, ErrorMessage, Field, Form, SelectField, TextAreaField } from '@/components/Form'
 import { QueryState } from '@/components/QueryState'
@@ -74,6 +75,7 @@ function EditTicket({ teamId, board, members, ticket, onDone }: EditProps) {
           Delete ticket
         </button>
       </fieldset>
+      <Comments teamId={teamId} projectId={board.id} ticketId={ticket.id} archived={board.archived} />
     </>
   )
 }

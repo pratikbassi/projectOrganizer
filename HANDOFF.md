@@ -1,10 +1,10 @@
 # Handoff
 
-Written December 27, 2026. If this file and the code disagree, trust the code.
+Written December 28, 2026. If this file and the code disagree, trust the code.
 
 ## Where things stand
 
-Phase 1 is done through customizing a board's columns.
+Phase 1 is done.
 
 Ticket dragging:
 
@@ -19,15 +19,36 @@ Column customization:
 - **Edit columns** on the board: add, rename, move left or right, delete
 - A column must be empty before it can be deleted, and a board always keeps at least one column
 - Column changes broadcast `{ changed: "projects", project_id }` so open boards refetch
-- README roadmap and status
+
+Comments:
+
+- Comments belong to a ticket and an author
+- Comments API: list, create, edit, and delete
+- Only the author can edit or delete a comment
+- Tickets keep `comments_count`, so the board can show a count without loading comments
+- Opening a ticket loads its comments
+- A comment change broadcasts `{ changed: "tickets", project_id }` so open boards and ticket dialogs refetch
+
+Search and filters:
+
+- The board can search ticket titles and filter by assignee, priority, and due date
+- Matching runs in the browser on the tickets the board already loaded
+- Column delete still uses the full ticket counts, not the filtered ones
 
 The user does not care about Firefox or local system tests. `AGENTS.md` says to spend minimal tokens on testing unless they ask.
 
 The user wants work pushed straight to `main`, without pull requests. Standing request: consider performance and scaling, keep code clean and reusable, and report tradeoffs.
 
-## Next: comment on tickets
+## Next: Phase 2, multi-team projects
 
-This is the next unticked README item. After that: search and filters.
+Phase 1 is complete. The README's next work is Phase 2:
+
+- Support multiple teams, with people able to belong to more than one
+- Share a project across teams
+- Show which team owns each ticket
+- Mark tickets as blocked by or related to another team's work
+- See progress across teams in one view
+- Control who can view and edit each project
 
 ## Ticket order
 
@@ -47,7 +68,8 @@ This is the next unticked README item. After that: search and filters.
 
 ## Known limits
 
-- A board loads all of its tickets at once. Projects with thousands of finished tickets will need paging or a way to hide old ones.
+- A board loads all of its tickets at once. Projects with thousands of finished tickets will need paging or a way to hide old ones. Search and filters would then need to run on the server.
+- Search looks at titles. Descriptions stay off the board list.
 - If two people edit the same field of a ticket, the last save wins.
 - Sending real email hasn't been tested, and no provider is recorded in the repository.
 - Live updates in production use Solid Cable, which hasn't been tested. Development uses the in-process adapter.

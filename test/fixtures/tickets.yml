@@ -7,6 +7,7 @@ homepage:
   priority: high
   due_on: 2027-01-15
   position: 1048576
+  comments_count: 1
 
 copy:
   project: website

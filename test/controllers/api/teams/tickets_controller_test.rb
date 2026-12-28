@@ -12,10 +12,12 @@ class Api::Teams::TicketsControllerTest < ActionDispatch::IntegrationTest
     get api_team_project_tickets_path(@team, @project)
     assert_equal [ {
       "id" => @ticket.id, "title" => "Redesign the homepage", "column_id" => columns(:website_todo).id,
-      "position" => @ticket.position, "assignee_id" => users(:marcus).id, "priority" => "high", "due_on" => "2027-01-15"
+      "position" => @ticket.position, "assignee_id" => users(:marcus).id, "priority" => "high", "due_on" => "2027-01-15",
+      "comments_count" => 1
     }, {
       "id" => tickets(:copy).id, "title" => "Update the copy", "column_id" => columns(:website_todo).id,
-      "position" => tickets(:copy).position, "assignee_id" => nil, "priority" => "medium", "due_on" => nil
+      "position" => tickets(:copy).position, "assignee_id" => nil, "priority" => "medium", "due_on" => nil,
+      "comments_count" => 0
     } ], response.parsed_body
   end
 
@@ -35,7 +37,7 @@ class Api::Teams::TicketsControllerTest < ActionDispatch::IntegrationTest
     get path
     assert_equal(
       { "title" => "Fix the footer", "description" => "Broken links", "column_id" => columns(:website_done).id,
-        "assignee_id" => users(:olivia).id, "priority" => "low", "due_on" => "2027-02-01" },
+        "assignee_id" => users(:olivia).id, "priority" => "low", "due_on" => "2027-02-01", "comments_count" => 0 },
       response.parsed_body.except("id", "position")
     )
 

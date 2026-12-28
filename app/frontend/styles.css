@@ -217,8 +217,10 @@ summary {
 }
 
 dialog {
-  width: min(36rem, calc(100vw - 2rem));
+  width: min(40rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
   padding: 1.5rem;
+  overflow: auto;
   border: 1px solid var(--border);
   border-radius: 8px;
   color: inherit;
@@ -266,6 +268,59 @@ dialog > .close {
 
 .page:has(.board) {
   max-width: none;
+}
+
+.board-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: end;
+}
+
+.board-filters .field {
+  min-width: 10rem;
+}
+
+.board-filters > p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.comments {
+  margin-top: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.comment-list {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.comment-list li {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.comment-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-items: baseline;
+}
+
+.comment-body {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.comments .actions {
+  margin-left: 0;
 }
 
 .board {

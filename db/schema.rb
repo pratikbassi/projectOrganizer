@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_28_031500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_28_070000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -21,6 +21,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_28_031500) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["project_id", "position"], name: "index_columns_on_project_id_and_position", unique: true
+  end
+
+  create_table "comments", force: :cascade do |t|
+    t.bigint "ticket_id", null: false
+    t.bigint "user_id", null: false
+    t.text "body", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["ticket_id", "created_at", "id"], name: "index_comments_on_ticket_id_and_created_at_and_id"
+    t.index ["user_id"], name: "index_comments_on_user_id"
   end
 
   create_table "invitations", force: :cascade do |t|
@@ -82,6 +92,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_28_031500) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.bigint "position", null: false
+    t.integer "comments_count", default: 0, null: false
     t.index ["assignee_id"], name: "index_tickets_on_assignee_id"
     t.index ["column_id", "position"], name: "index_tickets_on_column_id_and_position", unique: true
     t.index ["column_id"], name: "index_tickets_on_column_id"
@@ -98,6 +109,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_28_031500) do
   end
 
   add_foreign_key "columns", "projects"
+  add_foreign_key "comments", "tickets", on_delete: :cascade
+  add_foreign_key "comments", "users"
   add_foreign_key "invitations", "teams"
   add_foreign_key "invitations", "users", column: "invited_by_id"
   add_foreign_key "memberships", "teams"

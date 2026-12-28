@@ -24,7 +24,9 @@ Rails.application.routes.draw do
             post :archive
             post :restore
           end
-          resources :tickets, only: %i[ index show create update destroy ]
+          resources :tickets, only: %i[ index show create update destroy ] do
+            resources :comments, only: %i[ index create update destroy ]
+          end
           resources :columns, only: %i[ create update destroy ]
         end
       end

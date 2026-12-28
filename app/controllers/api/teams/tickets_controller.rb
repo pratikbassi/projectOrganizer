@@ -1,5 +1,5 @@
 class Api::Teams::TicketsController < Api::Teams::BaseController
-  SUMMARY_FIELDS = %i[ id title column_id position assignee_id priority due_on ].freeze
+  SUMMARY_FIELDS = %i[ id title column_id position assignee_id priority due_on comments_count ].freeze
 
   before_action :set_project
   before_action :require_active_project, only: %i[ create update destroy ]
