@@ -120,7 +120,7 @@ You're the owner of the new team, so you can invite other people from its page. 
 2. Open it to see its board, which starts with To Do, In Progress, and Done columns.
 3. Choose **Add ticket** in a column. Drag a ticket to move or reorder it, or select it to edit, delete, or change its column.
 4. Choose **Edit columns** to add, rename, reorder, or delete columns. A column must be empty before it can be deleted, and a board always keeps at least one column.
-5. Open a ticket to read it and leave comments. Search and the assignee, priority, and due filters sit above the board.
+5. Open a ticket to read it and leave comments. Search and the assignee, priority, and due filters sit above the board. A long column shows more tickets on request.
 
 ### Run the tests
 
@@ -134,8 +134,8 @@ Run all checks and tests with `bin/ci`. Browser tests run separately with `bin/r
 - **Edits send only changed fields.** Two people can edit different fields of a ticket without undoing each other's work.
 - **A drag updates one ticket.** Each ticket stores its place in a column with gaps between positions, so moving it usually rewrites only that ticket. If repeated inserts use up a gap, that column is spread out again in one pass.
 - **Columns use the same gaps.** Reordering a column usually rewrites only that column. A column change tells open boards to refetch the project, the same way a ticket change names its board.
-- **Comments stay off the board list.** Each ticket stores how many comments it has, so a card can show the count without loading the comments. Opening a ticket loads them. A comment change tells open boards to refetch that project's tickets, the same way a ticket change does.
-- **Search and filters run on the board.** The board already has every ticket, so matching a title or an assignee, priority, or due filter does not need another request. Descriptions stay off that list, so search looks at titles.
+- **Comments stay off the board list.** Each ticket stores how many comments it has, so a card can show the count without loading the comments. Opening a ticket loads a page of them. A comment change names its ticket, so open pages refresh that thread and the card count.
+- **Boards load a page of tickets per column.** Search and filters run on the server, including descriptions, so a long board does not have to send every ticket at once. Column delete uses each column's ticket count from the project.
 - **Fixtures load in a fixed order.** Add new fixture tables to the list in `test/test_helper.rb`, after the tables they reference.
 
 ## Email in Production

@@ -27,13 +27,15 @@ Comments:
 - Only the author can edit or delete a comment
 - Tickets keep `comments_count`, so the board can show a count without loading comments
 - Opening a ticket loads its comments
-- A comment change broadcasts `{ changed: "tickets", project_id }` so open boards and ticket dialogs refetch
+- Opening a ticket loads a page of comments
+- A comment change broadcasts `{ changed: "comments", project_id, ticket_id }` so open pages refresh that thread and the card count
 
 Search and filters:
 
-- The board can search ticket titles and filter by assignee, priority, and due date
-- Matching runs in the browser on the tickets the board already loaded
-- Column delete still uses the full ticket counts, not the filtered ones
+- The board can search ticket titles and descriptions, and filter by assignee, priority, and due date
+- Matching runs on the server
+- Each column loads a page of tickets, with **Show more** for the rest
+- Column delete uses `ticket_count` from the project
 
 The user does not care about Firefox or local system tests. `AGENTS.md` says to spend minimal tokens on testing unless they ask.
 
@@ -68,8 +70,8 @@ Phase 1 is complete. The README's next work is Phase 2:
 
 ## Known limits
 
-- A board loads all of its tickets at once. Projects with thousands of finished tickets will need paging or a way to hide old ones. Search and filters would then need to run on the server.
-- Search looks at titles. Descriptions stay off the board list.
+- A board loads a page of tickets per column. Very large boards still need a tighter page size or a way to hide old work.
+- Search includes descriptions. The board list still leaves descriptions out.
 - If two people edit the same field of a ticket, the last save wins.
 - Sending real email hasn't been tested, and no provider is recorded in the repository.
 - Live updates in production use Solid Cable, which hasn't been tested. Development uses the in-process adapter.

@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Comments } from '@/components/Comments'
 import { Dialog } from '@/components/Dialog'
-import { changedValues, ErrorMessage, Field, Form, SelectField, TextAreaField } from '@/components/Form'
+import { MemberOptions, PriorityOptions } from '@/components/BoardOptions'
+import { changedValues, confirmRemoval, ErrorMessage, Field, Form, SelectField, TextAreaField } from '@/components/Form'
 import { QueryState } from '@/components/QueryState'
 import { api } from '@/lib/api'
-import { priorities, useTicket, useTicketMutation, type Board, type TicketDetails } from '@/lib/projects'
+import { useTicket, useTicketMutation, type Board, type TicketDetails } from '@/lib/projects'
 import { useMemberships, type Membership } from '@/lib/teams'
 
 type DialogProps = { teamId: number; board: Board; onClose: () => void }
@@ -59,8 +60,8 @@ function EditTicket({ teamId, board, members, ticket, onDone }: EditProps) {
   )
   const remove = useTicketMutation(teamId, board.id, (path) => api('DELETE', `${path}/${initial.id}`))
 
-  const confirmRemoval = () => {
-    if (window.confirm(`Delete "${initial.title}"? This can't be undone.`)) remove.mutate(undefined, { onSuccess: onDone })
+  const removeTicket = () => {
+    if (confirmRemoval(`Delete "${initial.title}"? This can't be undone.`)) remove.mutate(undefined, { onSuccess: onDone })
   }
 
   return (
@@ -71,7 +72,7 @@ function EditTicket({ teamId, board, members, ticket, onDone }: EditProps) {
           <TicketFields board={board} members={members} ticket={initial} />
         </Form>
         {remove.error && <ErrorMessage error={remove.error} />}
-        <button type="button" className="secondary" disabled={remove.isPending} onClick={confirmRemoval}>
+        <button type="button" className="secondary" disabled={remove.isPending} onClick={removeTicket}>
           Delete ticket
         </button>
       </fieldset>
@@ -97,18 +98,10 @@ function TicketFields({ board, members, ticket }: FieldsProps) {
         </SelectField>
         <SelectField label="Assignee" name="assignee_id" defaultValue={ticket.assignee_id ?? ''}>
           <option value="">Unassigned</option>
-          {members.map((member) => (
-            <option key={member.user_id} value={member.user_id}>
-              {member.name}
-            </option>
-          ))}
+          <MemberOptions members={members} />
         </SelectField>
         <SelectField label="Priority" name="priority" defaultValue={ticket.priority ?? 'medium'}>
-          {Object.entries(priorities).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
+          <PriorityOptions />
         </SelectField>
         <Field label="Due date" name="due_on" type="date" defaultValue={ticket.due_on ?? ''} />
       </div>

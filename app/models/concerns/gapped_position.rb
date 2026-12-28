@@ -34,4 +34,29 @@ module GappedPosition
       records.each_with_index { |record, index| record.update_columns(position: -(index + 1)) }
       records.each_with_index { |record, index| record.update_columns(position: (index + 1) * POSITION_GAP) }
     end
+
+    def already_in_place?(ordered, before)
+      current_index = ordered.index { it.id == id }
+      desired_index = before ? ordered.index { it.id == before.id } : ordered.size
+      desired_index -= 1 if before && current_index < desired_index
+      current_index == desired_index
+    end
+
+    def position_among(siblings, before, reload_siblings)
+      index = before ? siblings.index { it.id == before.id } : siblings.size
+      low, high = gap_around(siblings, index)
+
+      if gap_exhausted?(low, high)
+        siblings = reload_siblings.call
+        low, high = gap_around(siblings, index)
+      end
+
+      midpoint(low, high)
+    end
+
+    def gap_around(siblings, index)
+      low = siblings[index - 1]&.position if index.positive?
+      high = siblings[index]&.position
+      [ low, high ]
+    end
 end

@@ -29,10 +29,11 @@ class Ticket < ApplicationRecord
       end
 
       before = find_before_ticket(target, before_id)
-      return self if already_at?(target, before)
+      ordered = target.tickets.order(:position, :id).to_a
+      return self if column_id == target.id && already_in_place?(ordered, before)
 
       self.column = target
-      self.position = position_for(target, before)
+      self.position = position_among(ordered.reject { it.id == id }, before, -> { reloaded_siblings(target) })
       save!
     end
   end
@@ -71,33 +72,12 @@ class Ticket < ApplicationRecord
       before
     end
 
-    def already_at?(target, before)
-      return false unless column_id == target.id
-
-      ordered = target.tickets.order(:position, :id).to_a
-      current_index = ordered.index { it.id == id }
-      desired_index = before ? ordered.index { it.id == before.id } : ordered.size
-      desired_index -= 1 if before && current_index < desired_index
-      current_index == desired_index
-    end
-
-    def position_for(target, before)
-      siblings = target.tickets.where.not(id:).order(:position, :id).to_a
-      index = before ? siblings.index { it.id == before.id } : siblings.size
-      low = siblings[index - 1]&.position if index.positive?
-      high = siblings[index]&.position
-
-      if gap_exhausted?(low, high)
-        rebalance_column!(target)
-        siblings = target.tickets.where.not(id:).order(:position, :id).to_a
-        low = siblings[index - 1]&.position if index.positive?
-        high = siblings[index]&.position
-      end
-
-      midpoint(low, high)
-    end
-
     def rebalance_column!(column)
       rebalance_positions!(column.tickets.order(:position, :id).lock.to_a)
+    end
+
+    def reloaded_siblings(column)
+      rebalance_column!(column)
+      column.tickets.where.not(id:).order(:position, :id).to_a
     end
 end

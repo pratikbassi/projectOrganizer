@@ -1,17 +1,15 @@
 import { Dialog } from '@/components/Dialog'
-import { changedValues, ErrorMessage, Field, Form } from '@/components/Form'
+import { changedValues, confirmRemoval, ErrorMessage, Field, Form } from '@/components/Form'
 import { api } from '@/lib/api'
 import { useColumnMutation, type Board, type Column } from '@/lib/projects'
 
 type Props = {
   teamId: number
   board: Board
-  ticketCounts: Map<number, number>
-  ticketsLoaded: boolean
   onClose: () => void
 }
 
-export function ColumnDialog({ teamId, board, ticketCounts, ticketsLoaded, onClose }: Props) {
+export function ColumnDialog({ teamId, board, onClose }: Props) {
   const create = useColumnMutation(teamId, board.id, (path, values: object) => api('POST', path, values))
 
   return (
@@ -26,8 +24,7 @@ export function ColumnDialog({ teamId, board, ticketCounts, ticketsLoaded, onClo
                 board={board}
                 column={column}
                 index={index}
-                ticketCount={ticketCounts.get(column.id) ?? 0}
-                ticketsLoaded={ticketsLoaded}
+                ticketCount={column.ticket_count}
               />
             ))}
           </ul>
@@ -47,10 +44,9 @@ type RowProps = {
   column: Column
   index: number
   ticketCount: number
-  ticketsLoaded: boolean
 }
 
-function ColumnRow({ teamId, board, column, index, ticketCount, ticketsLoaded }: RowProps) {
+function ColumnRow({ teamId, board, column, index, ticketCount }: RowProps) {
   const save = useColumnMutation(teamId, board.id, (path, values: object) =>
     api('PATCH', `${path}/${column.id}`, changedValues(column, values)),
   )
@@ -59,11 +55,13 @@ function ColumnRow({ teamId, board, column, index, ticketCount, ticketsLoaded }:
   )
   const remove = useColumnMutation(teamId, board.id, (path) => api('DELETE', `${path}/${column.id}`))
   const lastColumn = board.columns.length === 1
-  const canDelete = ticketsLoaded && !lastColumn && ticketCount === 0
+  const canDelete = !lastColumn && ticketCount === 0
   const actionError = move.error ?? remove.error
+  const nextColumn = board.columns[index + 1]
+  const columnAfterNext = board.columns[index + 2]
 
-  const confirmRemoval = () => {
-    if (window.confirm(`Delete "${column.name}"? This can't be undone.`)) remove.mutate()
+  const removeColumn = () => {
+    if (confirmRemoval(`Delete "${column.name}"? This can't be undone.`)) remove.mutate()
   }
 
   return (
@@ -83,8 +81,8 @@ function ColumnRow({ teamId, board, column, index, ticketCount, ticketsLoaded }:
         <button
           type="button"
           className="secondary"
-          disabled={index === board.columns.length - 1 || move.isPending}
-          onClick={() => move.mutate(board.columns[index + 2]?.id ?? null)}
+          disabled={!nextColumn || move.isPending}
+          onClick={() => move.mutate(columnAfterNext?.id ?? null)}
         >
           Move right
         </button>
@@ -92,12 +90,12 @@ function ColumnRow({ teamId, board, column, index, ticketCount, ticketsLoaded }:
           type="button"
           className="secondary"
           disabled={!canDelete || remove.isPending}
-          onClick={confirmRemoval}
+          onClick={removeColumn}
         >
           Delete
         </button>
       </div>
-      {ticketsLoaded && !canDelete && <p className="muted">{deleteHint(lastColumn, ticketCount)}</p>}
+      {!canDelete && <p className="muted">{deleteHint(lastColumn, ticketCount)}</p>}
       {actionError && <ErrorMessage error={actionError} />}
     </li>
   )

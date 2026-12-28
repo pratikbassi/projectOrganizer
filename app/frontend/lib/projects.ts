@@ -3,7 +3,7 @@ import { api } from '@/lib/api'
 import { teamKey, useRefreshingMutation } from '@/lib/teams'
 
 export type Project = { id: number; name: string; description: string; archived: boolean }
-export type Column = { id: number; name: string }
+export type Column = { id: number; name: string; ticket_count: number }
 export type Board = Project & { columns: Column[] }
 
 export const priorities = { low: 'Low', medium: 'Medium', high: 'High' }
@@ -31,12 +31,25 @@ export type Comment = {
   updated_at: string
 }
 
+export type AssigneeFilter = '' | 'me' | 'unassigned' | `${number}`
+export type PriorityFilter = '' | Priority
+export type DueFilter = '' | 'overdue' | 'dated' | 'undated'
 export type TicketFilters = {
   query: string
-  assignee: string
-  priority: string
-  due: string
+  assignee: AssigneeFilter
+  priority: PriorityFilter
+  due: DueFilter
 }
+
+export type TicketPage = {
+  tickets: Ticket[]
+  counts: Record<string, number>
+  matching: number
+  total: number
+  next_ids: Record<string, number | null>
+}
+
+export type CommentPage = { comments: Comment[]; next_id: number | null }
 
 export const emptyFilters: TicketFilters = { query: '', assignee: '', priority: '', due: '' }
 
@@ -44,24 +57,8 @@ export function filtersActive(filters: TicketFilters) {
   return Boolean(filters.query.trim() || filters.assignee || filters.priority || filters.due)
 }
 
-/** True when a ticket should stay on the board under the current search and filters. */
-export function ticketMatches(
-  ticket: Ticket,
-  filters: TicketFilters,
-  { userId, today }: { userId: number; today: string },
-) {
-  const query = filters.query.trim().toLowerCase()
-  if (query && !ticket.title.toLowerCase().includes(query)) return false
-  if (filters.priority && ticket.priority !== filters.priority) return false
-  if (filters.assignee === 'unassigned' && ticket.assignee_id != null) return false
-  if (filters.assignee === 'me' && ticket.assignee_id !== userId) return false
-  if (filters.assignee && filters.assignee !== 'unassigned' && filters.assignee !== 'me') {
-    if (ticket.assignee_id !== Number(filters.assignee)) return false
-  }
-  if (filters.due === 'overdue' && !(ticket.due_on && ticket.due_on < today)) return false
-  if (filters.due === 'dated' && !ticket.due_on) return false
-  if (filters.due === 'undated' && ticket.due_on) return false
-  return true
+export function filtersKey(filters: TicketFilters) {
+  return [filters.query.trim(), filters.assignee, filters.priority, filters.due].join('|')
 }
 
 export function useProjects(teamId: number, { archived }: { archived: boolean }) {
@@ -81,10 +78,24 @@ export function useBoard(teamId: number, projectId: number) {
 const ticketsPath = (teamId: number, projectId: number) => `/teams/${teamId}/projects/${projectId}/tickets`
 const columnsPath = (teamId: number, projectId: number) => `/teams/${teamId}/projects/${projectId}/columns`
 
-export function useTickets(teamId: number, projectId: number) {
+export function ticketsQuery(filters: TicketFilters, extra: Record<string, string> = {}) {
+  const params = new URLSearchParams(extra)
+  if (filters.query.trim()) params.set('q', filters.query.trim())
+  if (filters.assignee) params.set('assignee', filters.assignee)
+  if (filters.priority) params.set('priority', filters.priority)
+  if (filters.due) params.set('due', filters.due)
+  const query = params.toString()
+  return query ? `?${query}` : ''
+}
+
+export function ticketsKey(teamId: number, projectId: number, filters: TicketFilters) {
+  return teamKey(teamId, 'tickets', projectId, filtersKey(filters))
+}
+
+export function useTickets(teamId: number, projectId: number, filters: TicketFilters) {
   return useQuery({
-    queryKey: teamKey(teamId, 'tickets', projectId),
-    queryFn: () => api<Ticket[]>('GET', ticketsPath(teamId, projectId)),
+    queryKey: ticketsKey(teamId, projectId, filters),
+    queryFn: () => api<TicketPage>('GET', `${ticketsPath(teamId, projectId)}${ticketsQuery(filters)}`),
   })
 }
 
@@ -100,68 +111,115 @@ export function useTicket(teamId: number, projectId: number, ticketId: number) {
 const commentsPath = (teamId: number, projectId: number, ticketId: number) =>
   `${ticketsPath(teamId, projectId)}/${ticketId}/comments`
 
+export function commentsKey(teamId: number, projectId: number, ticketId: number) {
+  return teamKey(teamId, 'comments', projectId, ticketId)
+}
+
 export function useComments(teamId: number, projectId: number, ticketId: number) {
   return useQuery({
-    queryKey: teamKey(teamId, 'tickets', projectId, ticketId, 'comments'),
-    queryFn: () => api<Comment[]>('GET', commentsPath(teamId, projectId, ticketId)),
-    // Opening a ticket again must never show an old copy of its comments.
+    queryKey: commentsKey(teamId, projectId, ticketId),
+    queryFn: () => api<CommentPage>('GET', commentsPath(teamId, projectId, ticketId)),
     gcTime: 0,
   })
 }
 
-/** Runs a change to a ticket's comments, then refreshes that board. */
+/** Runs a change to a board resource, then refreshes the matching list. */
+export function useBoardMutation<Values = void>(
+  teamId: number,
+  projectId: number,
+  list: 'tickets' | 'projects' | 'comments',
+  request: (values: Values) => Promise<unknown>,
+  rest: (string | number)[] = [],
+) {
+  return useRefreshingMutation(teamKey(teamId, list, projectId, ...rest), request)
+}
+
+export function useTicketMutation<Values = void>(
+  teamId: number,
+  projectId: number,
+  request: (path: string, values: Values) => Promise<unknown>,
+) {
+  return useBoardMutation(teamId, projectId, 'tickets', (values: Values) =>
+    request(ticketsPath(teamId, projectId), values),
+  )
+}
+
 export function useCommentMutation<Values = void>(
   teamId: number,
   projectId: number,
   ticketId: number,
   request: (path: string, values: Values) => Promise<unknown>,
 ) {
-  return useRefreshingMutation(teamKey(teamId, 'tickets', projectId), (values: Values) =>
-    request(commentsPath(teamId, projectId, ticketId), values),
-  )
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (values: Values) => request(commentsPath(teamId, projectId, ticketId), values),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: commentsKey(teamId, projectId, ticketId) })
+      const ticket = await refreshTicketCount(teamId, projectId, ticketId)
+      queryClient.setQueriesData<TicketPage>({ queryKey: teamKey(teamId, 'tickets', projectId) }, (page) =>
+        page && {
+          ...page,
+          tickets: page.tickets.map((item) =>
+            item.id === ticketId ? { ...item, comments_count: ticket.comments_count } : item,
+          ),
+        },
+      )
+    },
+  })
 }
 
-/** Runs a change to a board's tickets, then refreshes that board. */
-export function useTicketMutation<Values = void>(
-  teamId: number,
-  projectId: number,
-  request: (path: string, values: Values) => Promise<unknown>,
-) {
-  return useRefreshingMutation(teamKey(teamId, 'tickets', projectId), (values: Values) =>
-    request(ticketsPath(teamId, projectId), values),
-  )
-}
-
-/** Runs a change to a board's columns, then refreshes that board. */
 export function useColumnMutation<Values = void>(
   teamId: number,
   projectId: number,
   request: (path: string, values: Values) => Promise<unknown>,
 ) {
-  return useRefreshingMutation(teamKey(teamId, 'projects', projectId), (values: Values) =>
+  return useBoardMutation(teamId, projectId, 'projects', (values: Values) =>
     request(columnsPath(teamId, projectId), values),
   )
 }
 
 /** Moves a ticket on the board immediately, then confirms the new place with the server. */
-export function useMoveTicket(teamId: number, projectId: number) {
+export function useMoveTicket(teamId: number, projectId: number, filters: TicketFilters) {
   const queryClient = useQueryClient()
-  const queryKey = teamKey(teamId, 'tickets', projectId)
+  const queryKey = ticketsKey(teamId, projectId, filters)
 
   return useMutation({
     mutationFn: ({ id, column_id, before_id }: TicketMove) =>
       api('PATCH', `${ticketsPath(teamId, projectId)}/${id}`, { column_id, before_id }),
     onMutate: async (move) => {
       await queryClient.cancelQueries({ queryKey })
-      const previous = queryClient.getQueryData<Ticket[]>(queryKey)
-      queryClient.setQueryData<Ticket[]>(queryKey, (tickets) => tickets && placeTicket(tickets, move))
+      const previous = queryClient.getQueryData<TicketPage>(queryKey)
+      queryClient.setQueryData<TicketPage>(queryKey, (page) =>
+        page && { ...page, tickets: placeTicket(page.tickets, move) },
+      )
       return { previous }
     },
     onError: (_error, _move, context) => {
       if (context?.previous) queryClient.setQueryData(queryKey, context.previous)
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: teamKey(teamId, 'tickets', projectId) }),
   })
+}
+
+export async function loadMoreTickets(
+  teamId: number,
+  projectId: number,
+  filters: TicketFilters,
+  columnId: number,
+  afterId: number,
+) {
+  return api<TicketPage>(
+    'GET',
+    `${ticketsPath(teamId, projectId)}${ticketsQuery(filters, { column_id: String(columnId), after_id: String(afterId) })}`,
+  )
+}
+
+export async function loadMoreComments(teamId: number, projectId: number, ticketId: number, afterId: number) {
+  return api<CommentPage>('GET', `${commentsPath(teamId, projectId, ticketId)}?after_id=${afterId}`)
+}
+
+export async function refreshTicketCount(teamId: number, projectId: number, ticketId: number) {
+  return api<TicketDetails>('GET', `${ticketsPath(teamId, projectId)}/${ticketId}`)
 }
 
 /** Reorders a board list so a ticket sits in front of `before_id`, or at the end of its column. */

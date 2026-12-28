@@ -126,3 +126,7 @@ export function ErrorMessage({ error }: { error: Error }) {
     </p>
   )
 }
+
+export function confirmRemoval(question: string) {
+  return window.confirm(question)
+}

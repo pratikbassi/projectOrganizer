@@ -1,5 +1,6 @@
 class Api::Teams::ColumnsController < Api::Teams::BaseController
-  before_action :set_project
+  include Api::Teams::ProjectScoped
+
   before_action :require_active_project
   before_action :set_column, only: %i[ update destroy ]
 
@@ -36,16 +37,8 @@ class Api::Teams::ColumnsController < Api::Teams::BaseController
   end
 
   private
-    def set_project
-      @project = @team.projects.find(params[:project_id])
-    end
-
     def set_column
       @column = @project.columns.find(params[:id])
-    end
-
-    def require_active_project
-      render_error "This project is archived. Restore it to make changes.", :conflict if @project.archived?
     end
 
     def column_params

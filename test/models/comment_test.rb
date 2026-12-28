@@ -5,7 +5,7 @@ class CommentTest < ActiveSupport::TestCase
 
   test "tells the team which board changed" do
     comment = comments(:homepage_header)
-    change = { changed: "tickets", project_id: comment.ticket.project_id }
+    change = { changed: "comments", project_id: comment.ticket.project_id, ticket_id: comment.ticket_id }
     assert_broadcast_on(TeamChannel.broadcasting_for(teams(:platform)), change) do
       comment.update!(body: "Updated")
     end

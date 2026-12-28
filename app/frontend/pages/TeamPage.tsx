@@ -1,4 +1,4 @@
-import { ErrorMessage, Field, Form } from '@/components/Form'
+import { confirmRemoval, ErrorMessage, Field, Form } from '@/components/Form'
 import { Projects } from '@/components/Projects'
 import { QueryState } from '@/components/QueryState'
 import { useTeamContext } from '@/components/TeamLayout'
@@ -28,9 +28,9 @@ function Members({ team, user }: { team: Team; user: User }) {
   const error = changeRole.error ?? remove.error
   const isOwner = team.role === 'owner'
 
-  const confirmRemoval = (member: Membership) => {
+  const removeMember = (member: Membership) => {
     const question = member.user_id === user.id ? `Leave ${team.name}?` : `Remove ${member.name} from ${team.name}?`
-    if (window.confirm(question)) remove.mutate(member)
+    if (confirmRemoval(question)) remove.mutate(member)
   }
 
   return (
@@ -63,7 +63,7 @@ function Members({ team, user }: { team: Team; user: User }) {
                     type="button"
                     className="secondary"
                     disabled={remove.isPending}
-                    onClick={() => confirmRemoval(member)}
+                    onClick={() => removeMember(member)}
                   >
                     {member.user_id === user.id ? 'Leave' : 'Remove'}
                   </button>

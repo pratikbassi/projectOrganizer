@@ -18,7 +18,16 @@ class Api::Teams::TicketsControllerTest < ActionDispatch::IntegrationTest
       "id" => tickets(:copy).id, "title" => "Update the copy", "column_id" => columns(:website_todo).id,
       "position" => tickets(:copy).position, "assignee_id" => nil, "priority" => "medium", "due_on" => nil,
       "comments_count" => 0
-    } ], response.parsed_body
+    } ], response.parsed_body["tickets"]
+    assert_equal({ columns(:website_todo).id.to_s => 2 }, response.parsed_body["counts"])
+    assert_equal 2, response.parsed_body["matching"]
+  end
+
+  test "searches and filters tickets on the server" do
+    get api_team_project_tickets_path(@team, @project), params: { q: "homepage", priority: "high", assignee: "me" }
+    assert_equal [ @ticket.id ], response.parsed_body["tickets"].pluck("id")
+    assert_equal 1, response.parsed_body["matching"]
+    assert_equal 2, response.parsed_body["total"]
   end
 
   test "creates, shows, edits and deletes a ticket" do

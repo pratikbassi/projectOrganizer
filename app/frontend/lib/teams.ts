@@ -6,7 +6,7 @@ export type Membership = { id: number; user_id: number; role: Role; name: string
 export type Invitation = { id: number; email_address: string; role: Role; sent_at: string; expired: boolean }
 
 /** Lists that can change live. The names match the ones the server broadcasts. */
-export type TeamList = 'memberships' | 'invitations' | 'projects' | 'tickets'
+export type TeamList = 'memberships' | 'invitations' | 'projects' | 'tickets' | 'comments'
 
 /** Invalidating a key also covers every longer key that starts with it. */
 export const teamKey = (teamId: number, list?: TeamList, ...rest: (string | number)[]) => [
@@ -52,7 +52,7 @@ export function useRefreshingMutation<Values = void>(queryKey: QueryKey, request
 /** Runs a change to one of a team's lists, then refreshes that list. */
 export function useTeamMutation<Values = void>(
   teamId: number,
-  list: Exclude<TeamList, 'tickets'>,
+  list: Exclude<TeamList, 'tickets' | 'comments'>,
   request: (path: string, values: Values) => Promise<unknown>,
 ) {
   return useRefreshingMutation(teamKey(teamId, list), (values: Values) => request(`/teams/${teamId}/${list}`, values))

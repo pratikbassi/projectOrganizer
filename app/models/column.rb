@@ -17,9 +17,10 @@ class Column < ApplicationRecord
     project.with_lock do
       reload
       before = find_before_column(before_id)
-      return self if already_at?(before)
+      ordered = project.columns.order(:position, :id).to_a
+      return self if already_in_place?(ordered, before)
 
-      self.position = position_for(before)
+      self.position = position_among(ordered.reject { it.id == id }, before, -> { reloaded_siblings })
       save!
     end
   end
@@ -52,27 +53,8 @@ class Column < ApplicationRecord
       before
     end
 
-    def already_at?(before)
-      ordered = project.columns.order(:position, :id).to_a
-      current_index = ordered.index { it.id == id }
-      desired_index = before ? ordered.index { it.id == before.id } : ordered.size
-      desired_index -= 1 if before && current_index < desired_index
-      current_index == desired_index
-    end
-
-    def position_for(before)
-      siblings = project.columns.where.not(id:).order(:position, :id).to_a
-      index = before ? siblings.index { it.id == before.id } : siblings.size
-      low = siblings[index - 1]&.position if index.positive?
-      high = siblings[index]&.position
-
-      if gap_exhausted?(low, high)
-        rebalance_positions!(project.columns.order(:position, :id).lock.to_a)
-        siblings = project.columns.where.not(id:).order(:position, :id).to_a
-        low = siblings[index - 1]&.position if index.positive?
-        high = siblings[index]&.position
-      end
-
-      midpoint(low, high)
+    def reloaded_siblings
+      rebalance_positions!(project.columns.order(:position, :id).lock.to_a)
+      project.columns.where.not(id:).order(:position, :id).to_a
     end
 end

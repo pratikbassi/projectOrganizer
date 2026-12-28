@@ -13,11 +13,12 @@ class Api::Teams::CommentsControllerTest < ActionDispatch::IntegrationTest
     later = @ticket.comments.create!(user: users(:marcus), body: "I'll take the header.")
 
     get api_team_project_ticket_comments_path(@team, @project, @ticket)
-    assert_equal [ @comment.id, later.id ], response.parsed_body.map { it["id"] }
+    assert_equal [ @comment.id, later.id ], response.parsed_body["comments"].map { it["id"] }
     assert_equal(
       { "body" => @comment.body, "user_id" => users(:olivia).id, "author_name" => "Olivia Owner" },
-      response.parsed_body.first.slice("body", "user_id", "author_name")
+      response.parsed_body["comments"].first.slice("body", "user_id", "author_name")
     )
+    assert_nil response.parsed_body["next_id"]
   end
 
   test "creates, edits and deletes a comment" do

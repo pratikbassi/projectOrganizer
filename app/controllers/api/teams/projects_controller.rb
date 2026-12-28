@@ -1,5 +1,7 @@
 class Api::Teams::ProjectsController < Api::Teams::BaseController
-  before_action :set_project, except: %i[ index create ]
+  include Api::Teams::ProjectScoped
+
+  skip_before_action :set_project, only: %i[ index create ]
 
   def index
     projects = params[:archived] == "true" ? @team.projects.archived : @team.projects.active
@@ -7,7 +9,10 @@ class Api::Teams::ProjectsController < Api::Teams::BaseController
   end
 
   def show
-    render json: project_json(@project).merge(columns: @project.columns.map { it.slice(:id, :name) })
+    counts = @project.tickets.group(:column_id).count
+    render json: project_json(@project).merge(
+      columns: @project.columns.map { it.slice(:id, :name).merge(ticket_count: counts[it.id] || 0) }
+    )
   end
 
   def create
@@ -39,10 +44,6 @@ class Api::Teams::ProjectsController < Api::Teams::BaseController
   end
 
   private
-    def set_project
-      @project = @team.projects.find(params[:id])
-    end
-
     def project_params
       params.permit(:name, :description)
     end

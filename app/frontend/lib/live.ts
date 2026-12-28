@@ -1,6 +1,7 @@
 import { createConsumer } from '@rails/actioncable'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
+import { commentsKey, refreshTicketCount, type TicketPage } from '@/lib/projects'
 import { sessionKey } from '@/lib/session'
 import { teamKey, type TeamList } from '@/lib/teams'
 
@@ -27,9 +28,37 @@ export function useLiveTeam(teamId: number) {
         // The server also closes the connection when someone signs out or leaves the team.
         disconnected: refreshSession,
         rejected: refreshSession,
-        received({ changed, project_id }: { changed: TeamList; project_id?: number }) {
+        received({
+          changed,
+          project_id,
+          ticket_id,
+        }: {
+          changed: TeamList
+          project_id?: number
+          ticket_id?: number
+        }) {
+          if (changed === 'comments' && project_id && ticket_id) {
+            queryClient.invalidateQueries({ queryKey: commentsKey(teamId, project_id, ticket_id) })
+            refreshTicketCount(teamId, project_id, ticket_id).then((ticket) => {
+              queryClient.setQueriesData<TicketPage>(
+                { queryKey: teamKey(teamId, 'tickets', project_id) },
+                (page) =>
+                  page && {
+                    ...page,
+                    tickets: page.tickets.map((item) =>
+                      item.id === ticket_id ? { ...item, comments_count: ticket.comments_count } : item,
+                    ),
+                  },
+              )
+            })
+            return
+          }
+
           queryClient.invalidateQueries({ queryKey: teamKey(teamId, changed, ...(project_id ? [project_id] : [])) })
-          if (changed === 'memberships') refreshSession()
+          if (changed === 'memberships') {
+            refreshSession()
+            queryClient.invalidateQueries({ queryKey: teamKey(teamId, 'tickets') })
+          }
         },
       },
     )

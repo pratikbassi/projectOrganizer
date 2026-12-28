@@ -12,6 +12,6 @@ class Comment < ApplicationRecord
 
   private
     def team_change
-      { changed: "tickets", project_id: ticket.project_id }
+      { changed: "comments", project_id: ticket.project_id, ticket_id: }
     end
 end
