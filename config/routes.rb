@@ -14,6 +14,13 @@ Rails.application.routes.draw do
     resource :invitation_acceptance, only: %i[ show create ]
     resource :progress, only: :show, controller: "progress"
     resources :ticket_searches, only: :index
+    resources :overlaps, only: :index do
+      member do
+        post :dismiss
+        post :link
+        post :merge
+      end
+    end
 
     resources :teams, only: :create do
       scope module: :teams do

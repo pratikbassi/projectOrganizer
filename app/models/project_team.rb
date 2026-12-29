@@ -23,6 +23,7 @@ class ProjectTeam < ApplicationRecord
       owner_ids = project.team.memberships.select(:user_id)
       project.tickets.where(team_id: project.team_id).where.not(assignee_id: nil)
         .where.not(assignee_id: owner_ids).update_all(assignee_id: nil, updated_at: Time.current)
+      OverlapDetector.close_same_team(project)
     end
 
     def broadcast_teams

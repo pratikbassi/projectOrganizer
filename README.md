@@ -2,7 +2,7 @@
 
 A simple, Jira-style web application for planning and tracking work on a kanban board.
 
-Teams can plan and track work on a kanban board, share a project with other teams, and see progress together. Later releases will flag overlapping work before it becomes duplicated effort.
+Teams can plan and track work on a kanban board, share a project with other teams, see progress together, and review overlapping work before it becomes duplicated effort.
 
 ## Goals
 
@@ -65,10 +65,10 @@ Several teams can work toward a shared outcome.
 
 Teams find out early when they may be doing the same or conflicting work.
 
-- Flag tickets from different teams that look similar or affect the same area
-- Notify the teams involved
-- Let teams link, merge, or dismiss a flagged overlap
-- Review all open overlaps in one place
+- [x] Flag tickets from different teams that look similar or affect the same area
+- [x] Notify the teams involved
+- [x] Let teams link, merge, or dismiss a flagged overlap
+- [x] Review all open overlaps in one place
 
 Overlaps are suggestions. People always decide what to do about them.
 
@@ -121,7 +121,7 @@ You're the owner of the new team, so you can invite other people from its page. 
 3. Choose **Add ticket** in a column. Drag a ticket to move or reorder it, or select it to edit, delete, or change its column.
 4. Choose **Edit columns** to add, rename, reorder, or delete columns. A column must be empty before it can be deleted, and a board always keeps at least one column.
 5. Open a ticket to read it and leave comments. Search and the assignee, team, priority, and due filters sit above the board. A long column shows more tickets on request.
-6. Choose **Share** to give another team view or edit access. Shared projects show up on that team's page. Each ticket belongs to one team on the project. Open a ticket to link it as blocked by or related to another ticket you can see. **Progress** in the top bar shows ticket counts across the projects you can open.
+6. Choose **Share** to give another team view or edit access. Shared projects show up on that team's page. Each ticket belongs to one team on the project. Open a ticket to link it as blocked by or related to another ticket you can see. **Progress** in the top bar shows ticket counts across the projects you can open. **Overlaps** lists tickets from different teams on the same project that look similar. Link, merge, or dismiss each suggestion.
 
 ### Run the tests
 
@@ -139,6 +139,7 @@ Run all checks and tests with `bin/ci`. Browser tests run separately with `bin/r
 - **Comments stay off the board list.** Each ticket stores how many comments it has, so a card can show the count without loading the comments. Opening a ticket loads a page of them. A comment change names its ticket, so open pages refresh that thread and the card count.
 - **Boards load a page of tickets per column.** Search and filters run on the server, including descriptions, so a long board does not have to send every ticket at once. Title and description search use `pg_trgm` indexes. Column delete uses each column's ticket count from the project.
 - **A linked ticket stays private.** If a link points at a project the viewer cannot open, the API returns that ticket as `null`.
+- **Overlaps stay on one project.** When a ticket is created or its title or team changes, the app looks for similar titles on tickets owned by other teams on that project. Each ticket keeps at most five open suggestions. A confirmed overlap is recorded as a related link. Merging keeps one ticket, moves the other's comments and links onto it, and deletes the other.
 - **Fixtures load in a fixed order.** Add new fixture tables to the list in `test/test_helper.rb`, after the tables they reference.
 
 ## Email in Production
@@ -156,4 +157,4 @@ The app sends sign-up, invitation and password reset emails through any provider
 
 ## Status
 
-Phase 2 is done. Several teams can share a project, own tickets, link work, and see progress together. Phase 3 is next: flag overlapping work between teams.
+Phase 3 is done. Teams can share a project, see progress together, and review overlapping tickets in one place.

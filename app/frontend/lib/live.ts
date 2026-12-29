@@ -28,6 +28,7 @@ export function useLiveTeams(teamIds: number[]) {
               queryClient.invalidateQueries({ queryKey: teamKey(teamId) })
               queryClient.invalidateQueries({ queryKey: ['projects'] })
               queryClient.invalidateQueries({ queryKey: ['progress'] })
+              queryClient.invalidateQueries({ queryKey: ['overlaps'] })
             }
             connected.add(teamId)
           },
@@ -56,6 +57,10 @@ export function useLiveTeams(teamIds: number[]) {
             if (changed === 'projects' || changed === 'tickets' || changed === 'comments') {
               queryClient.invalidateQueries({ queryKey: project_id ? projectKey(project_id) : ['projects'] })
               queryClient.invalidateQueries({ queryKey: ['progress'] })
+            }
+
+            if (changed === 'overlaps' || changed === 'tickets' || changed === 'projects') {
+              queryClient.invalidateQueries({ queryKey: ['overlaps'] })
             }
 
             queryClient.invalidateQueries({ queryKey: teamKey(teamId, changed, ...(project_id ? [project_id] : [])) })

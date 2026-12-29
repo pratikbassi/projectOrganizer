@@ -9,6 +9,8 @@ class Ticket < ApplicationRecord
   has_many :comments, -> { order(:created_at, :id) }, dependent: :delete_all
   has_many :outgoing_links, class_name: "TicketLink", foreign_key: :from_ticket_id, dependent: :delete_all, inverse_of: :from_ticket
   has_many :incoming_links, class_name: "TicketLink", foreign_key: :to_ticket_id, dependent: :delete_all, inverse_of: :to_ticket
+  has_many :overlaps, dependent: :delete_all
+  has_many :paired_overlaps, class_name: "Overlap", foreign_key: :other_ticket_id, dependent: :delete_all, inverse_of: :other_ticket
 
   enum :priority, { low: "low", medium: "medium", high: "high" }, default: :medium, validate: true
 
@@ -20,6 +22,7 @@ class Ticket < ApplicationRecord
 
   before_validation :assign_default_team, on: :create
   before_validation :place_at_end_of_column, if: :needs_placement?
+  after_commit :scan_overlaps, on: %i[ create update ]
 
   def self.blocked_ids(ticket_ids)
     return [] if ticket_ids.empty?
@@ -62,6 +65,12 @@ class Ticket < ApplicationRecord
   end
 
   private
+    def scan_overlaps
+      return unless previously_new_record? || saved_change_to_title? || saved_change_to_team_id?
+
+      OverlapDetector.scan(self)
+    end
+
     def broadcast_teams
       project.teams
     end

@@ -4,39 +4,25 @@ Written December 29, 2026. If this file and the code disagree, trust the code.
 
 ## Where things stand
 
-Phase 2 is done. Several teams can share a project, own tickets, link work, and see progress together.
+Phase 3 is done. Teams can share a project, see progress together, and review overlapping tickets in one place.
 
-The last `main` commit is:
-
-- `724d427` Share projects across teams with ticket ownership, links, and progress
+The last `main` commit before this work is:
+- `3d5795a` Bring the handoff and README up to date with Phase 2.
 
 The user does not care about Firefox or local system tests. `AGENTS.md` says to spend minimal tokens on testing unless they ask, keep code DRY, and keep it simple.
 
 The user wants work pushed straight to `main`, without pull requests. Standing request: consider performance and scaling, keep code clean and reusable, and report tradeoffs.
 
-## Next: Phase 3, overlap detection
+## What Phase 3 added
 
-- Flag tickets from different teams that look similar or affect the same area
-- Notify the teams involved
-- Let teams link, merge, or dismiss a flagged overlap
-- Review all open overlaps in one place
-
-Overlaps are suggestions. People always decide what to do about them. Ticket links from Phase 2 are the place to record a confirmed relationship.
-
-## What Phase 2 added
-
-- A person can create another team from the top bar. Home lists teams when there is more than one.
-- `projects.team_id` is still the owning team. `project_teams` lists every team on the project, including the owner, with `editor` or `viewer` access.
-- Team pages list owned and shared projects. Board APIs live under `/api/projects/:project_id`. `Api::Projects::BaseController` loads a project through `Project.accessible_to`. Other projects return "not found".
-- Project and share JSON come from `Api::ProjectJson`.
-- Owning-team members manage sharing, archive, and project settings. Editors can change tickets, comments, columns, and links. Viewers can read.
-- Tickets have a required `team_id`. The assignee must belong to that team. A new ticket defaults to a team the current user belongs to. Cards show the team when a project is shared.
-- Tickets can be blocked by or related to another ticket the user can see, including on another project. A linked ticket on a project the viewer cannot open is returned as `null`.
-- `/progress` shows column counts and ticket counts by team for projects the user can open.
-- Live updates still use `TeamChannel`. The signed-in layout subscribes to every team the user belongs to. Project, ticket, comment, column, and link changes go to every team on the project. Project changes include `project_id`.
-- Board search uses `pg_trgm` indexes on ticket title and description. The ticket list builds the filtered query once and reuses it for every column.
-- Frontend project types, queries, and mutations live in `projectTypes.ts`, `projectQueries.ts`, and `projectMutations.ts`. `projects.ts` re-exports them.
-- Ticket, comment, and column controller tests live under `test/controllers/api/projects`.
+- Overlaps are suggestions. People link, merge, or dismiss them. A confirmed relationship is stored as a related ticket link.
+- Detection compares ticket titles on the same project with `pg_trgm` similarity of at least 0.45. Only tickets owned by different teams are compared. Tickets that are already linked, or already paired, are skipped.
+- Each ticket keeps at most five open overlaps, so one noisy title cannot flood the list.
+- Detection runs when a ticket is created or its title or team changes. Scanning every ticket is `OverlapDetector.scan_all`.
+- `/overlaps` lists open overlaps the user can see, strongest first, 40 at a time. The top bar shows the open count. Editors on an active project can link, merge, or dismiss. Viewers can read.
+- Linking marks the overlap linked and creates a related ticket link if needed. Dismissing keeps the pair so it is not flagged again. Merging keeps one ticket, appends the other's title and description, moves comments and links, and deletes the other ticket.
+- Overlap changes broadcast `{ changed: "overlaps" }` to every team on the project. Ticket and project changes also refresh the overlaps list.
+- Removing a team from a project moves that team's tickets to the owner and closes overlaps that are no longer between different teams.
 
 ## Board behavior to keep
 
@@ -52,14 +38,16 @@ Overlaps are suggestions. People always decide what to do about them. Ticket lin
 
 ## Known limits
 
+- Overlap detection looks at titles on one project. Similar work on two projects is not flagged, even when both teams can open both projects.
 - A board loads a page of tickets per column. Very large boards still need a tighter page size or a way to hide old work.
 - If two people edit the same field of a ticket, the last save wins.
 - Sending real email hasn't been tested, and no provider is recorded in the repository.
 - Live updates in production use Solid Cable, which hasn't been tested. Development uses the in-process adapter.
 - Sharing looks up another team by exact name, or by id when the current user already belongs to it. There is no team directory. Team names are not unique.
 - Removing a team from a project moves that team's tickets to the owning team.
-- Progress, participants, and team project lists are unbounded.
+- Progress, participants, team project lists, and overlap scans of every ticket are unbounded.
 - Each signed-in page opens one live subscription per team the user belongs to.
+- Load-test titles such as `Website load To Do 1 homepage` look similar across teams. A full scan flags many of them. Those load-test overlaps were removed from the local database after the scan. Editing a load-test ticket can flag it again.
 
 ## Local data
 
@@ -68,6 +56,7 @@ Overlaps are suggestions. People always decide what to do about them. Ticket lin
 - Alex, Sam, and Jordan (`alex@test.com`, `sam@test.com`, `jordan@test.com`) use the same password. They belong to Testing Team only.
 - Pat (`pat@test.com` / `password-12`) belongs to Test 1 only.
 - Website is shared with **Test 1**. **Phase 2 shared ticket** is owned by Test 1 and blocked by **Rewrite the homepage hero**. That hero ticket is also related to **Export board CSV** on Internal tools, which Test 1 cannot open.
+- **Phase 3 review overlap example** is on Website for both Testing Team and Test 1, and is listed on Overlaps.
 - Load-test rows are on every project the test account can open: about 900 tickets on each active project, about 360 on Retired campaign, plus comments and links. Titles look like `Website load To Do 1 homepage`.
 - A few archived **Live board …** projects remain from browser checks.
 

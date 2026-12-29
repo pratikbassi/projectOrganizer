@@ -4,6 +4,7 @@ import { Dialog } from '@/components/Dialog'
 import { Field, Form } from '@/components/Form'
 import { QueryState } from '@/components/QueryState'
 import { useLiveTeams } from '@/lib/live'
+import { useOverlapCount } from '@/lib/overlaps'
 import { useSession, useSignOut, type Team, type User } from '@/lib/session'
 import { useCreateTeam } from '@/lib/teams'
 
@@ -25,6 +26,7 @@ function SignedInApp({ user, teams }: { user: User; teams: Team[] }) {
     setCreatingTeam(false)
     navigate(`/teams/${team.id}`)
   })
+  const overlapCount = useOverlapCount().data?.open_count ?? 0
 
   return (
     <LiveTeams teamIds={teams.map((team) => team.id)}>
@@ -39,6 +41,7 @@ function SignedInApp({ user, teams }: { user: User; teams: Team[] }) {
             </NavLink>
           ))}
           <NavLink to="/progress">Progress</NavLink>
+          <NavLink to="/overlaps">{overlapCount > 0 ? `Overlaps (${overlapCount})` : 'Overlaps'}</NavLink>
         </nav>
         <button type="button" className="secondary" onClick={() => setCreatingTeam(true)}>
           Create team

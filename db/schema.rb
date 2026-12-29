@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_28_161000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_080000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -54,6 +54,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_28_161000) do
     t.datetime "updated_at", null: false
     t.index ["team_id", "user_id"], name: "index_memberships_on_team_id_and_user_id", unique: true
     t.index ["user_id"], name: "index_memberships_on_user_id"
+  end
+
+  create_table "overlaps", force: :cascade do |t|
+    t.bigint "ticket_id", null: false
+    t.bigint "other_ticket_id", null: false
+    t.float "score", null: false
+    t.string "status", default: "open", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["other_ticket_id"], name: "index_overlaps_on_other_ticket_id"
+    t.index ["status", "score", "id"], name: "index_overlaps_on_status_and_score_and_id"
+    t.index ["ticket_id", "other_ticket_id"], name: "index_overlaps_on_ticket_id_and_other_ticket_id", unique: true
+    t.index ["ticket_id"], name: "index_overlaps_on_ticket_id"
+    t.check_constraint "ticket_id < other_ticket_id", name: "overlaps_ticket_order"
   end
 
   create_table "project_teams", force: :cascade do |t|
@@ -142,6 +156,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_28_161000) do
   add_foreign_key "invitations", "users", column: "invited_by_id"
   add_foreign_key "memberships", "teams"
   add_foreign_key "memberships", "users"
+  add_foreign_key "overlaps", "tickets", column: "other_ticket_id", on_delete: :cascade
+  add_foreign_key "overlaps", "tickets", on_delete: :cascade
   add_foreign_key "project_teams", "projects"
   add_foreign_key "project_teams", "teams"
   add_foreign_key "projects", "teams"
