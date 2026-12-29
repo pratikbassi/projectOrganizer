@@ -1,16 +1,12 @@
-# Flags tickets on the same project that belong to different teams and have similar titles.
-# Suggestions stay open until someone links, merges, or dismisses them.
+# Finds candidate tickets for the current similarity checker and stores open overlap suggestions.
+# People link, merge, or dismiss those suggestions.
 class OverlapDetector
-  TITLE_THRESHOLD = 0.45
-  CANDIDATE_LIMIT = 20
-
   def self.scan(ticket)
     new(ticket).scan
   end
 
   def self.scan_all
-    shared = ProjectTeam.group(:project_id).having("COUNT(*) > 1").select(:project_id)
-    Ticket.where(project: Project.active.where(id: shared)).find_each { scan(it) }
+    Ticket.where(project: Project.active).find_each { scan(it) }
   end
 
   def self.close_same_team(project)
@@ -18,12 +14,18 @@ class OverlapDetector
       .select { it.ticket.team_id == it.other_ticket.team_id }.map(&:id)
     return if ids.empty?
 
-    Overlap.where(id: ids).delete_all
-    broadcast(project)
+    close_ids(ids)
   end
 
-  def self.broadcast(project)
-    project.teams.each { |team| TeamChannel.broadcast_to(team, { changed: "overlaps" }) }
+  def self.broadcast(*projects)
+    projects.flat_map(&:teams).uniq.each { |team| TeamChannel.broadcast_to(team, { changed: "overlaps" }) }
+  end
+
+  def self.close_ids(ids)
+    overlaps = Overlap.where(id: ids).includes(ticket: :project, other_ticket: :project)
+    projects = overlaps.flat_map { [ it.ticket.project, it.other_ticket.project ] }.uniq
+    Overlap.where(id: ids).delete_all
+    broadcast(*projects)
   end
 
   def initialize(ticket)
@@ -35,10 +37,11 @@ class OverlapDetector
     return unless scannable?
 
     rows = []
+    matched = []
     open_for_ticket = Overlap.open_count_for(ticket.id)
     now = Time.current
 
-    candidates.each do |other, score|
+    ranked_matches.each do |other, score|
       break if open_for_ticket >= Overlap::MAX_OPEN_PER_TICKET
       next if Overlap.open_count_for(other.id) >= Overlap::MAX_OPEN_PER_TICKET
       next if already_paired?(other)
@@ -46,42 +49,52 @@ class OverlapDetector
 
       first, second = pair_ids(other)
       rows << { ticket_id: first, other_ticket_id: second, score:, status: "open", created_at: now, updated_at: now }
+      matched << other
       open_for_ticket += 1
     end
 
     return if rows.empty?
 
     Overlap.insert_all(rows, unique_by: [ :ticket_id, :other_ticket_id ])
-    self.class.broadcast(ticket.project)
+    self.class.broadcast(ticket.project, *matched.map(&:project))
   end
 
   private
     attr_reader :ticket
 
     def scannable?
-      !ticket.project.archived? && ticket.project.project_teams.offset(1).exists?
+      !ticket.project.archived?
     end
 
     def close_stale
-      stale = Overlap.open.involving(ticket).includes(:ticket, :other_ticket).select { it.ticket.team_id == it.other_ticket.team_id }
-      return if stale.empty?
+      overlaps = Overlap.open.involving(ticket).includes(ticket: [ :project, :comments ], other_ticket: [ :project, :comments ])
+      return if overlaps.empty?
 
-      Overlap.where(id: stale.map(&:id)).delete_all
-      self.class.broadcast(ticket.project)
+      others = overlaps.map { it.ticket_id == ticket.id ? it.other_ticket : it.ticket }
+      matched_ids = checker_matches(others).map { it[:ticket].id }.to_set
+      stale_ids = overlaps.filter_map do |overlap|
+        other = overlap.ticket_id == ticket.id ? overlap.other_ticket : overlap.ticket
+        overlap.id if ticket.team_id == other.team_id || ticket.project.archived? || other.project.archived? || matched_ids.exclude?(other.id)
+      end
+      self.class.close_ids(stale_ids) if stale_ids.any?
+    end
+
+    def ranked_matches
+      checker_matches(candidates).map { [ it[:ticket], it[:score] ] }
+        .sort_by { |other, score| [ -score, other.project_id == ticket.project_id ? 1 : 0, other.id ] }
+    end
+
+    def checker_matches(others)
+      ticket.comments.load unless ticket.association(:comments).loaded?
+      OverlapSimilarity.current.matches(ticket, others)
     end
 
     def candidates
-      score_sql = Ticket.sanitize_sql_array([ "similarity(tickets.title, ?) AS overlap_score", ticket.title ])
-      order_sql = Ticket.sanitize_sql_array([ "similarity(tickets.title, ?) DESC, tickets.id", ticket.title ])
-      ticket.project.tickets
+      Ticket.joins(:project).merge(Project.active)
         .where.not(id: ticket.id)
         .where.not(team_id: ticket.team_id)
-        .where("tickets.title % ?", ticket.title)
-        .where("similarity(tickets.title, ?) >= ?", ticket.title, TITLE_THRESHOLD)
-        .select("tickets.*", score_sql)
-        .order(Arel.sql(order_sql))
-        .limit(CANDIDATE_LIMIT)
-        .map { |other| [ other, other.overlap_score.to_f ] }
+        .includes(:comments, :project)
+        .to_a
     end
 
     def already_paired?(other)

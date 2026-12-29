@@ -9,7 +9,14 @@ class Comment < ApplicationRecord
 
   delegate :project, to: :ticket
 
+  after_commit :scan_ticket_overlaps
+
   private
+    def scan_ticket_overlaps
+      ticket.association(:comments).reset
+      OverlapDetector.scan(ticket)
+    end
+
     def broadcast_teams
       project.teams
     end

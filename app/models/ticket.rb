@@ -66,7 +66,7 @@ class Ticket < ApplicationRecord
 
   private
     def scan_overlaps
-      return unless previously_new_record? || saved_change_to_title? || saved_change_to_team_id?
+      return unless previously_new_record? || saved_change_to_title? || saved_change_to_description? || saved_change_to_team_id?
 
       OverlapDetector.scan(self)
     end

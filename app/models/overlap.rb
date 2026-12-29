@@ -48,7 +48,7 @@ class Overlap < ApplicationRecord
       raise ActiveRecord::RecordInvalid, self
     end
 
-    keep.project.with_lock do
+    with_project_locks(keep, absorb) do
       transaction do
         keep.update!(description: merged_description(keep, absorb))
         move_comments(absorb, keep)
@@ -69,7 +69,17 @@ class Overlap < ApplicationRecord
       return if ticket.blank? || other_ticket.blank?
       errors.add(:other_ticket_id, "can't be the same ticket") if ticket_id == other_ticket_id
       errors.add(:other_ticket_id, "must belong to another team") if ticket.team_id == other_ticket.team_id
-      errors.add(:other_ticket_id, "must be on the same project") if ticket.project_id != other_ticket.project_id
+    end
+
+    def with_project_locks(keep, absorb, &block)
+      projects = [ keep.project, absorb.project ].uniq.sort_by(&:id)
+      lock_projects(projects, &block)
+    end
+
+    def lock_projects(projects, &block)
+      return yield if projects.empty?
+
+      projects.first.with_lock { lock_projects(projects.drop(1), &block) }
     end
 
     def merged_description(keep, absorb)
@@ -97,8 +107,12 @@ class Overlap < ApplicationRecord
       TicketLink.find_or_create_by!(from_ticket_id: from_id, to_ticket_id: to_id, kind: link.kind)
     end
 
+    def broadcast_team_change
+      OverlapDetector.broadcast(ticket.project, other_ticket.project)
+    end
+
     def broadcast_teams
-      ticket.project.teams
+      (ticket.project.teams + other_ticket.project.teams).uniq
     end
 
     def team_change

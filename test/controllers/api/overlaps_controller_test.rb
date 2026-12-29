@@ -2,55 +2,72 @@ require "test_helper"
 
 class Api::OverlapsControllerTest < ActionDispatch::IntegrationTest
   setup do
-    @project = projects(:website)
-    @project.project_teams.create!(team: teams(:rivals), access: :editor)
-    @first = @project.tickets.create!(title: "Set up analytics", column: columns(:website_todo), team: teams(:platform))
-    @second = @project.tickets.create!(title: "Set up analytics tracking", column: columns(:website_todo), team: teams(:rivals))
+    @first = projects(:website).tickets.create!(
+      title: "Set up analytics", description: "Add analytics tracking",
+      column: columns(:website_todo), team: teams(:platform)
+    )
+    @second = projects(:secret).tickets.create!(
+      title: "Set up analytics tracking", description: "Add analytics tracking events",
+      column: columns(:secret_todo), team: teams(:rivals)
+    )
     @overlap = Overlap.open.involving(@first).first
     sign_in_as users(:marcus)
   end
 
-  test "lists open overlaps the user can see" do
+  test "lists open overlaps and hides tickets the user cannot open" do
     get api_overlaps_path
     assert_response :success
-    assert_equal 1, response.parsed_body["open_count"]
-    assert_equal @overlap.id, response.parsed_body["overlaps"].first["id"]
-    assert_equal [ @first.title, @second.title ].sort, response.parsed_body["overlaps"].first.values_at("ticket", "other_ticket").map { it["title"] }.sort
-    assert response.parsed_body["overlaps"].first["can_act"]
+    overlap = response.parsed_body["overlaps"].find { it["id"] == @overlap.id }
+    assert overlap
+    sides = [ overlap["ticket"], overlap["other_ticket"] ]
+    visible = sides.find { it["ticket"] }
+    hidden = sides.find { it["ticket"].nil? }
+    assert_equal @first.title, visible["ticket"]["title"]
+    assert_equal "Platform", visible["team_name"]
+    assert_equal "Rivals", hidden["team_name"]
+    assert overlap["can_dismiss"]
+    assert_not overlap["can_resolve"]
   end
 
-  test "hides overlaps on projects the user cannot open" do
+  test "shows both tickets when the user can open both projects" do
+    projects(:website).project_teams.create!(team: teams(:rivals), access: :editor)
     sign_out
     sign_in_as users(:rita)
-    get api_overlaps_path
-    assert_equal [ @overlap.id ], response.parsed_body["overlaps"].map { it["id"] }
 
-    sign_out
-    sign_in_as users(:marcus)
-    @project.project_teams.find_by!(team: teams(:rivals)).destroy!
-    sign_out
-    sign_in_as users(:rita)
     get api_overlaps_path
-    assert_equal 0, response.parsed_body["open_count"]
+    overlap = response.parsed_body["overlaps"].find { it["id"] == @overlap.id }
+    titles = [ overlap["ticket"], overlap["other_ticket"] ].map { it["ticket"]["title"] }
+    assert_equal [ @first.title, @second.title ].sort, titles.sort
+    assert overlap["can_resolve"]
   end
 
-  test "links, dismisses, and refuses viewers" do
+  test "links, dismisses, and refuses hidden or view-only tickets" do
     post link_api_overlap_path(@overlap)
-    assert_response :no_content
-    assert_equal "linked", @overlap.reload.status
+    assert_response :forbidden
 
-    other = @project.tickets.create!(title: "Audit broken links", column: columns(:website_todo), team: teams(:platform))
-    match = @project.tickets.create!(title: "Fix broken links", column: columns(:website_todo), team: teams(:rivals))
+    post dismiss_api_overlap_path(@overlap)
+    assert_response :no_content
+    assert_equal "dismissed", @overlap.reload.status
+
+    projects(:website).project_teams.create!(team: teams(:rivals), access: :editor)
+    other = projects(:website).tickets.create!(
+      title: "Audit broken links", description: "Find broken links on the site",
+      column: columns(:website_todo), team: teams(:platform)
+    )
+    match = projects(:website).tickets.create!(
+      title: "Fix broken links", description: "Repair broken links on the site",
+      column: columns(:website_todo), team: teams(:rivals)
+    )
     overlap = Overlap.open.involving(other).first
-    post dismiss_api_overlap_path(overlap)
+    post link_api_overlap_path(overlap)
     assert_response :no_content
-    assert_equal "dismissed", overlap.reload.status
+    assert_equal "linked", overlap.reload.status
 
-    @project.project_teams.find_by!(team: teams(:rivals)).update!(access: :viewer)
-    leftover = Overlap.create!(ticket: @first, other_ticket: match, score: 0.9)
+    overlap.update!(status: :open)
+    projects(:website).project_teams.find_by!(team: teams(:rivals)).update!(access: :viewer)
     sign_out
     sign_in_as users(:rita)
-    post dismiss_api_overlap_path(leftover)
+    post dismiss_api_overlap_path(overlap)
     assert_response :forbidden
   end
 end

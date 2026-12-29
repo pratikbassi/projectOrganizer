@@ -1,0 +1,25 @@
+# Flags a pair when titles are at least a little similar and contents confirm the match.
+class TfIdfOverlapSimilarity < OverlapSimilarity
+  TITLE_GATE = 0.20
+  CONTENT_GATE = 0.35
+
+  def matches(ticket, candidates)
+    tickets = [ ticket, *candidates ]
+    title_vectors = TfIdf.vectors(tickets.map(&:title))
+    content_vectors = TfIdf.vectors(tickets.map { content_for(it) })
+    ticket_title = title_vectors.first
+    ticket_content = content_vectors.first
+
+    candidates.filter_map.with_index do |other, index|
+      next if TfIdf.cosine(ticket_title, title_vectors[index + 1]) < TITLE_GATE
+
+      score = TfIdf.cosine(ticket_content, content_vectors[index + 1])
+      { ticket: other, score: } if score >= CONTENT_GATE
+    end
+  end
+
+  private
+    def content_for(ticket)
+      [ ticket.description, *ticket.comments.map(&:body) ].compact_blank.join(" ")
+    end
+end

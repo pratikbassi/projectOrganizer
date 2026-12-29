@@ -9,6 +9,7 @@ import {
   useOverlaps,
   type Overlap,
   type OverlapPage,
+  type OverlapSide,
   type OverlapTicket,
 } from '@/lib/overlaps'
 
@@ -19,8 +20,9 @@ export function OverlapsPage() {
     <>
       <h1>Overlaps</h1>
       <p className="muted">
-        Tickets from different teams on the same project that look similar. These are suggestions. Link, merge, or
-        dismiss each one.
+        Tickets from different teams that look similar, including work on another project. These are suggestions. If a
+        ticket is hidden, the responsible team is named so you can decide whether to share access. Link, merge, or dismiss
+        each one.
       </p>
       <QueryState query={overlaps}>{(page) => <OverlapList firstPage={page} />}</QueryState>
     </>
@@ -68,24 +70,29 @@ function OverlapList({ firstPage }: { firstPage: OverlapPage }) {
         {overlaps.map((overlap) => (
           <li key={overlap.id}>
             <div className="person">
-              <TicketLine ticket={overlap.ticket} />
-              <TicketLine ticket={overlap.other_ticket} />
-              <span className="muted">{overlap.ticket.project_name}</span>
+              <TicketLine side={overlap.ticket} />
+              <TicketLine side={overlap.other_ticket} />
             </div>
-            {overlap.can_act ? (
+            {overlap.can_dismiss || overlap.can_resolve ? (
               <div className="actions">
-                <button type="button" className="secondary" disabled={link.isPending} onClick={() => link.mutate({ id: overlap.id, values: undefined })}>
-                  Link as related
-                </button>
-                <MergeButton overlap={overlap} pending={merge.isPending} onMerge={(keepId) => merge.mutate({ id: overlap.id, values: keepId })} />
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={dismiss.isPending}
-                  onClick={() => confirmRemoval('Dismiss this overlap?') && dismiss.mutate({ id: overlap.id, values: undefined })}
-                >
-                  Dismiss
-                </button>
+                {overlap.can_resolve && (
+                  <>
+                    <button type="button" className="secondary" disabled={link.isPending} onClick={() => link.mutate({ id: overlap.id, values: undefined })}>
+                      Link as related
+                    </button>
+                    <MergeButton overlap={overlap} pending={merge.isPending} onMerge={(keepId) => merge.mutate({ id: overlap.id, values: keepId })} />
+                  </>
+                )}
+                {overlap.can_dismiss && (
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={dismiss.isPending}
+                    onClick={() => confirmRemoval('Dismiss this overlap?') && dismiss.mutate({ id: overlap.id, values: undefined })}
+                  >
+                    Dismiss
+                  </button>
+                )}
               </div>
             ) : (
               <span className="muted">You can view this overlap but not change it.</span>
@@ -102,11 +109,19 @@ function OverlapList({ firstPage }: { firstPage: OverlapPage }) {
   )
 }
 
-function TicketLine({ ticket }: { ticket: OverlapTicket }) {
+function TicketLine({ side }: { side: OverlapSide }) {
+  if (!side.ticket) {
+    return (
+      <span>
+        A ticket you can't open · {side.team_name}
+      </span>
+    )
+  }
+
   return (
     <span>
-      <Link to={`/teams/${ticket.open_team_id}/projects/${ticket.project_id}`}>{ticket.title}</Link>
-      {` · ${ticket.team_name}`}
+      <Link to={`/teams/${side.ticket.open_team_id}/projects/${side.ticket.project_id}`}>{side.ticket.title}</Link>
+      {` · ${side.ticket.project_name} · ${side.team_name}`}
     </span>
   )
 }
@@ -120,16 +135,20 @@ function MergeButton({
   pending: boolean
   onMerge: (keepId: number) => void
 }) {
+  const first = overlap.ticket.ticket
+  const second = overlap.other_ticket.ticket
+  if (!first || !second) return null
+
   const mergeInto = (keep: OverlapTicket, absorb: OverlapTicket) => {
     if (confirmRemoval(`Merge "${absorb.title}" into "${keep.title}"? "${absorb.title}" will be deleted.`)) onMerge(keep.id)
   }
 
   return (
     <>
-      <button type="button" className="secondary" disabled={pending} onClick={() => mergeInto(overlap.ticket, overlap.other_ticket)}>
+      <button type="button" className="secondary" disabled={pending} onClick={() => mergeInto(first, second)}>
         Merge into first
       </button>
-      <button type="button" className="secondary" disabled={pending} onClick={() => mergeInto(overlap.other_ticket, overlap.ticket)}>
+      <button type="button" className="secondary" disabled={pending} onClick={() => mergeInto(second, first)}>
         Merge into second
       </button>
     </>

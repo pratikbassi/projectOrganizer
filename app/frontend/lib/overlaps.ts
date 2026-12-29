@@ -6,17 +6,22 @@ export type OverlapTicket = {
   title: string
   project_id: number
   project_name: string
+  open_team_id: number
+}
+
+export type OverlapSide = {
   team_id: number
   team_name: string
-  open_team_id: number
+  ticket: OverlapTicket | null
 }
 
 export type Overlap = {
   id: number
   score: number
-  can_act: boolean
-  ticket: OverlapTicket
-  other_ticket: OverlapTicket
+  can_dismiss: boolean
+  can_resolve: boolean
+  ticket: OverlapSide
+  other_ticket: OverlapSide
 }
 
 export type OverlapPage = { overlaps: Overlap[]; next_id: number | null; open_count: number }
