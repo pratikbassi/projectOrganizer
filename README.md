@@ -2,7 +2,7 @@
 
 A simple, Jira-style web application for planning and tracking work on a kanban board.
 
-The first release helps a single team run its projects. Later releases will let multiple teams coordinate and spot overlapping work before it becomes duplicated effort.
+Teams can plan and track work on a kanban board, share a project with other teams, and see progress together. Later releases will flag overlapping work before it becomes duplicated effort.
 
 ## Goals
 
@@ -26,10 +26,10 @@ The first release helps a single team run its projects. Later releases will let 
 | ------- | ------------------------------------------------------------------- |
 | Team    | A group of people who work together and own projects                |
 | Owner   | A team member who can also invite people, remove them, and change roles |
-| Project | A body of work owned by a team, with its own board. Archiving makes it read-only until it's restored |
+| Project | A body of work owned by a team, with its own board. It can be shared with other teams. Archiving makes it read-only until it's restored |
 | Board   | The kanban view of a project's tickets                              |
 | Column  | A stage of work, such as To Do, In Progress, or Done                |
-| Ticket  | A single piece of work that moves across the board                  |
+| Ticket  | A single piece of work that moves across the board. On a shared project, each ticket belongs to one of the teams on that project |
 
 ## Roadmap
 
@@ -112,7 +112,7 @@ After the first run, start the app with `bin/dev`. On this WSL checkout, `./star
 2. Enter your email address. In development, emails aren't delivered, so open http://localhost:3000/letter_opener to read them.
 3. Follow the link in the email to choose your name, team name, and password.
 
-You're the owner of the new team, so you can invite other people from its page. Their invitations show up in the same inbox.
+You're the owner of the new team, so you can invite other people from its page. Their invitations show up in the same inbox. **Create team** in the top bar adds another team. If you belong to more than one team, Home lists them.
 
 ### Create your first project
 
@@ -121,7 +121,7 @@ You're the owner of the new team, so you can invite other people from its page. 
 3. Choose **Add ticket** in a column. Drag a ticket to move or reorder it, or select it to edit, delete, or change its column.
 4. Choose **Edit columns** to add, rename, reorder, or delete columns. A column must be empty before it can be deleted, and a board always keeps at least one column.
 5. Open a ticket to read it and leave comments. Search and the assignee, team, priority, and due filters sit above the board. A long column shows more tickets on request.
-6. Choose **Share** to give another team view or edit access. Shared projects show up on that team's page. **Progress** in the top bar shows ticket counts across the projects you can open.
+6. Choose **Share** to give another team view or edit access. Shared projects show up on that team's page. Each ticket belongs to one team on the project. Open a ticket to link it as blocked by or related to another ticket you can see. **Progress** in the top bar shows ticket counts across the projects you can open.
 
 ### Run the tests
 
@@ -131,13 +131,14 @@ Run all checks and tests with `bin/ci`. Browser tests run separately with `bin/r
 
 - **Team data stays private.** Controllers for a team's data inherit from `Api::Teams::BaseController`, which loads the team through the signed-in user. Other teams' records return "not found".
 - **Shared projects have their own door.** Board, ticket, comment, and column calls go through `/api/projects/:project_id`. A person can open that project when they belong to a team on it. Other teams' private projects still look like they don't exist.
-- **Live updates send no data.** Models that include `BroadcastsTeamChanges` tell open pages what changed, and those pages refetch it through the API. Ticket changes also name their project, so only that board refetches.
+- **Live updates send no data.** Models that include `BroadcastsTeamChanges` tell open pages what changed, and those pages refetch it through the API. The signed-in layout subscribes to every team the user belongs to. Ticket changes also name their project, so only that board refetches.
 - **Boards stay light.** The ticket list leaves out descriptions, which load when a ticket is opened.
 - **Edits send only changed fields.** Two people can edit different fields of a ticket without undoing each other's work.
 - **A drag updates one ticket.** Each ticket stores its place in a column with gaps between positions, so moving it usually rewrites only that ticket. If repeated inserts use up a gap, that column is spread out again in one pass.
 - **Columns use the same gaps.** Reordering a column usually rewrites only that column. A column change tells open boards to refetch the project, the same way a ticket change names its board.
 - **Comments stay off the board list.** Each ticket stores how many comments it has, so a card can show the count without loading the comments. Opening a ticket loads a page of them. A comment change names its ticket, so open pages refresh that thread and the card count.
-- **Boards load a page of tickets per column.** Search and filters run on the server, including descriptions, so a long board does not have to send every ticket at once. Column delete uses each column's ticket count from the project.
+- **Boards load a page of tickets per column.** Search and filters run on the server, including descriptions, so a long board does not have to send every ticket at once. Title and description search use `pg_trgm` indexes. Column delete uses each column's ticket count from the project.
+- **A linked ticket stays private.** If a link points at a project the viewer cannot open, the API returns that ticket as `null`.
 - **Fixtures load in a fixed order.** Add new fixture tables to the list in `test/test_helper.rb`, after the tables they reference.
 
 ## Email in Production

@@ -1,17 +1,14 @@
 # Handoff
 
-Written December 28, 2026. If this file and the code disagree, trust the code.
+Written December 29, 2026. If this file and the code disagree, trust the code.
 
 ## Where things stand
 
 Phase 2 is done. Several teams can share a project, own tickets, link work, and see progress together.
 
-The last `main` commits before this work are:
+The last `main` commit is:
 
-- `fbdf2e6` Let teams comment on tickets and filter the board
-- `386e64b` Page board tickets and tighten drag, comments, and shared board logic
-- `1236da0` Fix comment count updates and moves into another column
-- `bf08bb4` Add a script that starts the development servers
+- `724d427` Share projects across teams with ticket ownership, links, and progress
 
 The user does not care about Firefox or local system tests. `AGENTS.md` says to spend minimal tokens on testing unless they ask, keep code DRY, and keep it simple.
 
@@ -31,11 +28,15 @@ Overlaps are suggestions. People always decide what to do about them. Ticket lin
 - A person can create another team from the top bar. Home lists teams when there is more than one.
 - `projects.team_id` is still the owning team. `project_teams` lists every team on the project, including the owner, with `editor` or `viewer` access.
 - Team pages list owned and shared projects. Board APIs live under `/api/projects/:project_id`. `Api::Projects::BaseController` loads a project through `Project.accessible_to`. Other projects return "not found".
-- Owning-team members manage sharing, archive, and project settings. Editors can change tickets, comments, and columns. Viewers can read.
-- Tickets have a required `team_id`. The assignee must belong to that team. Cards show the team when a project is shared.
-- Tickets can be blocked by or related to another ticket the user can see, including on another project.
+- Project and share JSON come from `Api::ProjectJson`.
+- Owning-team members manage sharing, archive, and project settings. Editors can change tickets, comments, columns, and links. Viewers can read.
+- Tickets have a required `team_id`. The assignee must belong to that team. A new ticket defaults to a team the current user belongs to. Cards show the team when a project is shared.
+- Tickets can be blocked by or related to another ticket the user can see, including on another project. A linked ticket on a project the viewer cannot open is returned as `null`.
 - `/progress` shows column counts and ticket counts by team for projects the user can open.
-- Live updates still use `TeamChannel`. Project, ticket, comment, and column changes go to every team on the project.
+- Live updates still use `TeamChannel`. The signed-in layout subscribes to every team the user belongs to. Project, ticket, comment, column, and link changes go to every team on the project. Project changes include `project_id`.
+- Board search uses `pg_trgm` indexes on ticket title and description. The ticket list builds the filtered query once and reuses it for every column.
+- Frontend project types, queries, and mutations live in `projectTypes.ts`, `projectQueries.ts`, and `projectMutations.ts`. `projects.ts` re-exports them.
+- Ticket, comment, and column controller tests live under `test/controllers/api/projects`.
 
 ## Board behavior to keep
 
@@ -55,16 +56,20 @@ Overlaps are suggestions. People always decide what to do about them. Ticket lin
 - If two people edit the same field of a ticket, the last save wins.
 - Sending real email hasn't been tested, and no provider is recorded in the repository.
 - Live updates in production use Solid Cable, which hasn't been tested. Development uses the in-process adapter.
-- Sharing looks up another team by exact name, or by id when the current user already belongs to it. There is no team directory.
+- Sharing looks up another team by exact name, or by id when the current user already belongs to it. There is no team directory. Team names are not unique.
 - Removing a team from a project moves that team's tickets to the owning team.
+- Progress, participants, and team project lists are unbounded.
+- Each signed-in page opens one live subscription per team the user belongs to.
 
 ## Local data
 
 - Sign in with `test@test.com` / `test`. That password is shorter than the usual 10-character minimum.
-- That account owns **Testing Team**, with sample projects and tickets, and is also a member of **Test 1**.
-- Alex, Sam, and Jordan (`alex@test.com`, `sam@test.com`, `jordan@test.com`) use the same password.
-- Sample comments are on **Rewrite the homepage hero** in the Website project.
-- Website is shared with **Test 1**. **Phase 2 shared ticket** is owned by Test 1 and blocked by **Rewrite the homepage hero**.
+- That account owns **Testing Team**, and is also a member of **Test 1**.
+- Alex, Sam, and Jordan (`alex@test.com`, `sam@test.com`, `jordan@test.com`) use the same password. They belong to Testing Team only.
+- Pat (`pat@test.com` / `password-12`) belongs to Test 1 only.
+- Website is shared with **Test 1**. **Phase 2 shared ticket** is owned by Test 1 and blocked by **Rewrite the homepage hero**. That hero ticket is also related to **Export board CSV** on Internal tools, which Test 1 cannot open.
+- Load-test rows are on every project the test account can open: about 900 tickets on each active project, about 360 on Retired campaign, plus comments and links. Titles look like `Website load To Do 1 homepage`.
+- A few archived **Live board …** projects remain from browser checks.
 
 ## Working on this machine
 
