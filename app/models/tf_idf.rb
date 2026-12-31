@@ -8,9 +8,9 @@ class TfIdf
     text.to_s.downcase.scan(/[a-z0-9]+/).reject { STOPWORDS.include?(it) }
   end
 
-  def self.vectors(documents)
+  def self.vectors(documents, counts: nil, size: nil)
     token_lists = documents.map { tokenize(it) }
-    idf = inverse_document_frequency(token_lists)
+    idf = counts ? corpus_idf(token_lists, counts, size) : inverse_document_frequency(token_lists)
     token_lists.map { normalize(term_frequency(it), idf) }
   end
 
@@ -21,12 +21,16 @@ class TfIdf
   end
 
   def self.inverse_document_frequency(token_lists)
-    document_count = token_lists.size
     frequencies = Hash.new(0)
     token_lists.each { |tokens| tokens.uniq.each { |term| frequencies[term] += 1 } }
-    frequencies.transform_values { |frequency| Math.log((document_count + 1.0) / (frequency + 1.0)) + 1.0 }
+    corpus_idf(token_lists, frequencies, token_lists.size)
   end
   private_class_method :inverse_document_frequency
+
+  def self.corpus_idf(token_lists, counts, size)
+    token_lists.flatten.uniq.index_with { |term| Math.log((size + 1.0) / (counts.fetch(term, 0) + 1.0)) + 1.0 }
+  end
+  private_class_method :corpus_idf
 
   def self.term_frequency(tokens)
     tokens.tally

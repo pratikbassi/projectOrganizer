@@ -3,10 +3,15 @@ class TfIdfOverlapSimilarity < OverlapSimilarity
   TITLE_GATE = 0.20
   CONTENT_GATE = 0.35
 
+  def self.content_for(ticket)
+    [ ticket.description, *ticket.comments.map(&:body) ].compact_blank.join(" ")
+  end
+
   def matches(ticket, candidates)
     tickets = [ ticket, *candidates ]
-    title_vectors = TfIdf.vectors(tickets.map(&:title))
-    content_vectors = TfIdf.vectors(tickets.map { content_for(it) })
+    corpus = corpus_for(ticket)
+    title_vectors = TfIdf.vectors(tickets.map(&:title), counts: corpus&.dig(:titles), size: corpus&.dig(:size))
+    content_vectors = TfIdf.vectors(tickets.map { self.class.content_for(it) }, counts: corpus&.dig(:contents), size: corpus&.dig(:size))
     ticket_title = title_vectors.first
     ticket_content = content_vectors.first
 
@@ -19,7 +24,8 @@ class TfIdfOverlapSimilarity < OverlapSimilarity
   end
 
   private
-    def content_for(ticket)
-      [ ticket.description, *ticket.comments.map(&:body) ].compact_blank.join(" ")
+    def corpus_for(ticket)
+      organization_id = ticket.team&.organization_id
+      OverlapCorpus.for(organization_id) if organization_id
     end
 end

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_080000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_31_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -54,6 +54,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_080000) do
     t.datetime "updated_at", null: false
     t.index ["team_id", "user_id"], name: "index_memberships_on_team_id_and_user_id", unique: true
     t.index ["user_id"], name: "index_memberships_on_user_id"
+  end
+
+  create_table "organizations", force: :cascade do |t|
+    t.string "name", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
   end
 
   create_table "overlaps", force: :cascade do |t|
@@ -105,6 +111,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_080000) do
     t.string "name", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "organization_id", null: false
+    t.index ["organization_id"], name: "index_teams_on_organization_id"
   end
 
   create_table "ticket_links", force: :cascade do |t|
@@ -162,6 +170,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_080000) do
   add_foreign_key "project_teams", "teams"
   add_foreign_key "projects", "teams"
   add_foreign_key "sessions", "users"
+  add_foreign_key "teams", "organizations"
   add_foreign_key "ticket_links", "tickets", column: "from_ticket_id", on_delete: :cascade
   add_foreign_key "ticket_links", "tickets", column: "to_ticket_id", on_delete: :cascade
   add_foreign_key "tickets", "columns"

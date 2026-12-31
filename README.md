@@ -24,9 +24,10 @@ Teams can plan and track work on a kanban board, share a project with other team
 
 | Concept | Description                                                         |
 | ------- | ------------------------------------------------------------------- |
-| Team    | A group of people who work together and own projects                |
+| Organization | The boundary around a set of teams. Overlaps are found only inside one organization, and a project can be shared only with teams in the owning team's organization |
+| Team    | A group of people who work together and own projects. Every team belongs to one organization |
 | Owner   | A team member who can also invite people, remove them, and change roles |
-| Project | A body of work owned by a team, with its own board. It can be shared with other teams. Archiving makes it read-only until it's restored |
+| Project | A body of work owned by a team, with its own board. It can be shared with other teams in the same organization. Archiving makes it read-only until it's restored |
 | Board   | The kanban view of a project's tickets                              |
 | Column  | A stage of work, such as To Do, In Progress, or Done                |
 | Ticket  | A single piece of work that moves across the board. On a shared project, each ticket belongs to one of the teams on that project |
@@ -110,7 +111,7 @@ After the first run, start the app with `bin/dev`. On this WSL checkout, `./star
 
 1. Open http://localhost:3000 and choose **Create an account**.
 2. Enter your email address. In development, emails aren't delivered, so open http://localhost:3000/letter_opener to read them.
-3. Follow the link in the email to choose your name, team name, and password.
+3. Follow the link in the email to choose your name, organization name, team name, and password.
 
 You're the owner of the new team, so you can invite other people from its page. Their invitations show up in the same inbox. **Create team** in the top bar adds another team. If you belong to more than one team, Home lists them.
 
@@ -121,7 +122,7 @@ You're the owner of the new team, so you can invite other people from its page. 
 3. Choose **Add ticket** in a column. Drag a ticket to move or reorder it, or select it to edit, delete, or change its column.
 4. Choose **Edit columns** to add, rename, reorder, or delete columns. A column must be empty before it can be deleted, and a board always keeps at least one column.
 5. Open a ticket to read it and leave comments. Search and the assignee, team, priority, and due filters sit above the board. A long column shows more tickets on request.
-6. Choose **Share** to give another team view or edit access. Shared projects show up on that team's page. Each ticket belongs to one team on the project. Open a ticket to link it as blocked by or related to another ticket you can see. **Progress** in the top bar shows ticket counts across the projects you can open. **Overlaps** lists tickets from different teams that look similar, including work on another project. If you cannot open a ticket, the responsible team is named so you can decide whether to share access. Link, merge, or dismiss each suggestion.
+6. Choose **Share** to give another team in the same organization view or edit access. Shared projects show up on that team's page. Each ticket belongs to one team on the project. Open a ticket to link it as blocked by or related to another ticket you can see. **Progress** in the top bar shows ticket counts across the projects you can open. **Overlaps** lists tickets from different teams in your organization that look similar, including work on another project. If you cannot open a ticket, the responsible team is named so you can decide whether to share access. Link, merge, or dismiss each suggestion. Scans run in the background, so a new overlap can appear a moment after the ticket is saved.
 
 ### Run the tests
 
@@ -139,7 +140,7 @@ Run all checks and tests with `bin/ci`. Browser tests run separately with `bin/r
 - **Comments stay off the board list.** Each ticket stores how many comments it has, so a card can show the count without loading the comments. Opening a ticket loads a page of them. A comment change names its ticket, so open pages refresh that thread and the card count.
 - **Boards load a page of tickets per column.** Search and filters run on the server, including descriptions, so a long board does not have to send every ticket at once. Title and description search use `pg_trgm` indexes. Column delete uses each column's ticket count from the project.
 - **A linked ticket stays private.** If a link points at a project the viewer cannot open, the API returns that ticket as `null`.
-- **Overlaps can span projects.** When a ticket is created or its title, description, team, or comments change, the app asks the current similarity checker to compare it with tickets owned by other teams. The first checker uses TF-IDF cosine similarity on titles, then on descriptions plus comments. A pair is flagged only when the contents confirm the match. Each ticket keeps at most five open suggestions. If you cannot open a ticket's project, the overlap still names the responsible team and hides the ticket details. A confirmed overlap is recorded as a related link. Merging keeps one ticket, moves the other's comments and links onto it, and deletes the other.
+- **Overlaps stay inside one organization.** When a ticket is created or its title, description, team, or comments change, a background job asks the current similarity checker to compare it with tickets owned by other teams in the same organization. The checker first keeps titles that share a word, then uses TF-IDF cosine similarity on titles, then on descriptions plus comments. Word weights come from the organization, and at most 200 closest titles are compared, plus any ticket already in an open overlap. A pair is flagged only when the contents confirm the match. Each ticket keeps at most five open suggestions. If you cannot open a ticket's project, the overlap still names the responsible team and hides the ticket details. A confirmed overlap is recorded as a related link. Merging keeps one ticket, moves the other's comments and links onto it, and deletes the other. A merge that would cut the description is refused.
 - **Fixtures load in a fixed order.** Add new fixture tables to the list in `test/test_helper.rb`, after the tables they reference.
 
 ## Email in Production
@@ -157,4 +158,4 @@ The app sends sign-up, invitation and password reset emails through any provider
 
 ## Status
 
-Phase 3 is done. Teams can share a project, see progress together, and review overlapping tickets across projects. Similarity is checked with a swappable TF-IDF checker, and hidden tickets still name the responsible team.
+Phase 3 is done. Teams in the same organization can share a project, see progress together, and review overlapping tickets. Similarity is checked with a swappable TF-IDF checker, and hidden tickets still name the responsible team.

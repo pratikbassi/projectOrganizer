@@ -11,7 +11,7 @@ class Api::ProgressController < Api::BaseController
         id: project.id,
         name: project.name,
         team: project.team.slice(:id, :name),
-        open_team_id: open_team_id(project, memberships),
+        open_team_id: project.open_team_id_for(memberships),
         columns: project.columns.map { |column|
           column.slice(:id, :name).merge(ticket_count: ticket_counts[[ project.id, column.id ]] || 0)
         },
@@ -22,10 +22,4 @@ class Api::ProgressController < Api::BaseController
       }
     }
   end
-
-  private
-    def open_team_id(project, memberships)
-      ids = project.project_teams.map(&:team_id)
-      (ids & memberships).find { it == project.team_id } || (ids & memberships).first
-    end
 end

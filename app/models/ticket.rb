@@ -14,8 +14,10 @@ class Ticket < ApplicationRecord
 
   enum :priority, { low: "low", medium: "medium", high: "high" }, default: :medium, validate: true
 
+  DESCRIPTION_LIMIT = 10_000
+
   validates :title, presence: true, length: { maximum: 200 }
-  validates :description, length: { maximum: 10_000 }
+  validates :description, length: { maximum: DESCRIPTION_LIMIT }
   validate :column_is_on_the_board, if: :column_id_changed?
   validate :team_is_on_the_project, if: :team_id_changed?
   validate :assignee_is_on_the_team, if: -> { (assignee_id_changed? || team_id_changed?) && assignee_id }
@@ -23,6 +25,9 @@ class Ticket < ApplicationRecord
   before_validation :assign_default_team, on: :create
   before_validation :place_at_end_of_column, if: :needs_placement?
   after_commit :scan_overlaps, on: %i[ create update ]
+  # Runs before the overlaps are deleted, so it has to come first.
+  before_destroy :remember_overlap_projects, prepend: true
+  after_destroy_commit -> { OverlapDetector.broadcast(*@overlap_projects) }
 
   def self.blocked_ids(ticket_ids)
     return [] if ticket_ids.empty?
@@ -55,7 +60,7 @@ class Ticket < ApplicationRecord
       end
 
       before = find_before_ticket(target, before_id)
-      ordered = target.tickets.order(:position, :id).to_a
+      ordered = target.tickets.select(:id, :position).order(:position, :id).to_a
       return self if self.column_id == target.id && already_in_place?(ordered, before)
 
       self.column = target
@@ -68,7 +73,12 @@ class Ticket < ApplicationRecord
     def scan_overlaps
       return unless previously_new_record? || saved_change_to_title? || saved_change_to_description? || saved_change_to_team_id?
 
-      OverlapDetector.scan(self)
+      OverlapScanJob.perform_later(self)
+    end
+
+    def remember_overlap_projects
+      ids = Overlap.open.involving(self).flat_map { [ it.ticket_id, it.other_ticket_id ] }.uniq
+      @overlap_projects = Project.where(id: Ticket.where(id: ids).select(:project_id)).to_a
     end
 
     def broadcast_teams
@@ -122,6 +132,6 @@ class Ticket < ApplicationRecord
 
     def reloaded_siblings(column)
       rebalance_column!(column)
-      column.tickets.where.not(id:).order(:position, :id).to_a
+      column.tickets.where.not(id:).select(:id, :position).order(:position, :id).to_a
     end
 end

@@ -11,7 +11,10 @@ export function ShareDialog({ board, onClose }: Props) {
   const shares = useShares(board.id)
   const { data: session } = useSession()
   const add = useShareMutation(board.id, (path, values: object) => api('POST', path, values))
-  const otherTeams = session?.teams.filter((team) => !board.teams.some((shared) => shared.id === team.id)) ?? []
+  const otherTeams =
+    session?.teams.filter(
+      (team) => team.organization_id === board.team.organization_id && !board.teams.some((shared) => shared.id === team.id),
+    ) ?? []
 
   return (
     <Dialog title="Share project" onClose={onClose}>
@@ -41,7 +44,7 @@ export function ShareDialog({ board, onClose }: Props) {
                 </select>
               </label>
             )}
-            <Field label="Or another team's exact name" name="team_name" autoComplete="off" />
+            <Field label="Or another team's exact name in this organization" name="team_name" autoComplete="off" />
             <label className="field">
               Access
               <select name="access" defaultValue="editor">

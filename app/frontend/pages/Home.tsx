@@ -1,5 +1,6 @@
 import { Link, Navigate, useNavigate } from 'react-router'
-import { Field, Form } from '@/components/Form'
+import { CreateTeamFields } from '@/components/CreateTeamFields'
+import { Form } from '@/components/Form'
 import { useSession } from '@/lib/session'
 import { useCreateTeam } from '@/lib/teams'
 
@@ -33,7 +34,7 @@ export function Home() {
       <h1>Create a team</h1>
       <p>You're not on a team yet. Create one, or ask a teammate to invite you.</p>
       <Form mutation={createTeam} submitLabel="Create team">
-        <Field label="Team name" name="name" autoComplete="organization" />
+        <CreateTeamFields />
       </Form>
     </section>
   )
@@ -48,7 +49,7 @@ function CreateTeamForm({
     <>
       <h2>Create a team</h2>
       <Form mutation={mutation} submitLabel="Create team">
-        <Field label="Team name" name="name" autoComplete="organization" />
+        <CreateTeamFields />
       </Form>
     </>
   )

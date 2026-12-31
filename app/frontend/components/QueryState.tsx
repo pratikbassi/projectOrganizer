@@ -2,7 +2,7 @@ import type { UseQueryResult } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { ErrorMessage } from '@/components/Form'
 
-type Props<Data> = { query: UseQueryResult<Data>; children: (data: Data) => ReactNode }
+type Props<Data> = { query: Pick<UseQueryResult<Data>, 'data' | 'error'>; children: (data: Data) => ReactNode }
 
 /** Shows a query's data once it loads, or its error if it can't. */
 export function QueryState<Data>({ query, children }: Props<Data>) {

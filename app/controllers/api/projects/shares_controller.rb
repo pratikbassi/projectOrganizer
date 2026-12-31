@@ -49,10 +49,11 @@ class Api::Projects::SharesController < Api::Projects::BaseController
     end
 
     def find_team
+      organization_id = @project.team.organization_id
       team = if params[:team_id].present?
-        Current.user.teams.find_by(id: params[:team_id])
+        Current.user.teams.find_by(id: params[:team_id], organization_id:)
       else
-        matches = Team.where(name: params[:team_name].to_s.strip).limit(2).to_a
+        matches = Team.where(organization_id:, name: params[:team_name].to_s.strip).limit(2).to_a
         matches.first if matches.one?
       end
       render_error "Couldn't share with that team", :unprocessable_entity unless team

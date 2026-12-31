@@ -290,7 +290,7 @@ function BoardView({
             >
               <h2 id={`column-${column.id}`}>
                 {column.name}{' '}
-                <span className="muted">{filtering ? columnTickets.length : column.ticket_count}</span>
+                <span className="muted">{filtering ? (page.matching_counts[String(column.id)] ?? 0) : column.ticket_count}</span>
               </h2>
               <ul>
                 {columnTickets.map((ticket) => (

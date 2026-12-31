@@ -10,7 +10,10 @@ class Api::SessionsControllerTest < ActionDispatch::IntegrationTest
 
     get api_session_path
     assert_equal "Olivia Owner", response.parsed_body.dig("user", "name")
-    assert_equal [ { "id" => teams(:platform).id, "name" => "Platform", "role" => "owner" } ], response.parsed_body["teams"]
+    assert_equal [ {
+      "id" => teams(:platform).id, "name" => "Platform", "role" => "owner",
+      "organization_id" => organizations(:acme).id, "organization_name" => "Acme"
+    } ], response.parsed_body["teams"]
 
     delete api_session_path
     assert_response :no_content

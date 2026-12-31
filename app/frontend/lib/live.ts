@@ -59,7 +59,7 @@ export function useLiveTeams(teamIds: number[]) {
               queryClient.invalidateQueries({ queryKey: ['progress'] })
             }
 
-            if (changed === 'overlaps' || changed === 'tickets' || changed === 'projects') {
+            if (changed === 'overlaps' || changed === 'projects') {
               queryClient.invalidateQueries({ queryKey: ['overlaps'] })
             }
 

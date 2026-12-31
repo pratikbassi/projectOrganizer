@@ -32,7 +32,7 @@ export function useInvitations(teamId: number) {
 export function useCreateTeam(onCreated: (team: Team) => void) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (values: { name: string }) => api<Team>('POST', '/teams', values),
+    mutationFn: (values: { name: string; organization_id?: string }) => api<Team>('POST', '/teams', values),
     onSuccess: async (team) => {
       await queryClient.invalidateQueries({ queryKey: sessionKey })
       onCreated(team)

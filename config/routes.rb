@@ -15,6 +15,7 @@ Rails.application.routes.draw do
     resource :progress, only: :show, controller: "progress"
     resources :ticket_searches, only: :index
     resources :overlaps, only: :index do
+      get :count, on: :collection
       member do
         post :dismiss
         post :link

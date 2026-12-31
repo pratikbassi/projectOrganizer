@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 
 export type OverlapTicket = {
@@ -24,33 +24,37 @@ export type Overlap = {
   other_ticket: OverlapSide
 }
 
-export type OverlapPage = { overlaps: Overlap[]; next_id: number | null; open_count: number }
+export type OverlapCursor = { score: number; id: number }
+export type OverlapPage = { overlaps: Overlap[]; next_cursor: OverlapCursor | null }
 
 export const overlapsKey = ['overlaps']
 
+function overlapsPath(cursor: OverlapCursor | null) {
+  if (!cursor) return '/overlaps'
+  return `/overlaps?${new URLSearchParams({ after_score: String(cursor.score), after_id: String(cursor.id) })}`
+}
+
 export function useOverlaps() {
-  return useQuery({
-    queryKey: overlapsKey,
-    queryFn: () => api<OverlapPage>('GET', '/overlaps'),
+  return useInfiniteQuery({
+    queryKey: [...overlapsKey, 'list'],
+    queryFn: ({ pageParam }) => api<OverlapPage>('GET', overlapsPath(pageParam)),
+    initialPageParam: null as OverlapCursor | null,
+    getNextPageParam: (page) => page.next_cursor,
   })
 }
 
 export function useOverlapCount() {
   return useQuery({
     queryKey: [...overlapsKey, 'count'],
-    queryFn: () => api<OverlapPage>('GET', '/overlaps?limit=1'),
+    queryFn: () => api<{ open_count: number }>('GET', '/overlaps/count'),
   })
-}
-
-export async function loadMoreOverlaps(afterId: number) {
-  return api<OverlapPage>('GET', `/overlaps?after_id=${afterId}`)
 }
 
 export function useOverlapMutation<Values = void>(request: (id: number, values: Values) => Promise<unknown>) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id, values }: { id: number; values: Values }) => request(id, values),
-    onSuccess: async () => {
+    onSettled: async () => {
       await queryClient.invalidateQueries({ queryKey: overlapsKey })
       await queryClient.invalidateQueries({ queryKey: ['projects'] })
       await queryClient.invalidateQueries({ queryKey: ['progress'] })

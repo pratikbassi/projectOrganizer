@@ -27,7 +27,7 @@ class TicketLink < ApplicationRecord
     end
 
     def broadcast_team_change
-      [ from_ticket.project, to_ticket.project ].uniq.each do |project|
+      [ from_ticket, to_ticket ].compact.map(&:project).uniq.each do |project|
         change = { changed: "tickets", project_id: project.id }
         project.teams.each { |team| TeamChannel.broadcast_to(team, change) }
       end

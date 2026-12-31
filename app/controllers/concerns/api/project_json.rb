@@ -14,7 +14,7 @@ module Api::ProjectJson
         archived: project.archived?,
         can_edit: can_edit?,
         can_manage: project.managed_by?(Current.user),
-        team: project.team.slice(:id, :name),
+        team: project.team.slice(:id, :name, :organization_id),
         teams: project.project_teams.includes(:team).order(:id).map { board_team_json(it) }
       )
     end

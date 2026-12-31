@@ -69,8 +69,4 @@ class Api::Projects::CommentsController < Api::Projects::BaseController
         created_at: comment.created_at, id: comment.id
       )
     end
-
-    def page_limit
-      (params[:limit].presence || PAGE_LIMIT).to_i.clamp(1, 100)
-    end
 end

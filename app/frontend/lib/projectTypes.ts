@@ -16,7 +16,7 @@ export type Board = {
   archived: boolean
   can_edit: boolean
   can_manage: boolean
-  team: { id: number; name: string }
+  team: { id: number; name: string; organization_id: number }
   teams: ProjectTeam[]
   columns: Column[]
 }
@@ -89,6 +89,7 @@ export type TicketPage = {
   tickets: Ticket[]
   counts: Record<string, number>
   matching: number
+  matching_counts: Record<string, number>
   total: number
   next_ids: Record<string, number | null>
 }

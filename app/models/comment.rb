@@ -13,8 +13,7 @@ class Comment < ApplicationRecord
 
   private
     def scan_ticket_overlaps
-      ticket.association(:comments).reset
-      OverlapDetector.scan(ticket)
+      OverlapScanJob.perform_later(ticket)
     end
 
     def broadcast_teams

@@ -1,14 +1,11 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { confirmRemoval, ErrorMessage } from '@/components/Form'
 import { QueryState } from '@/components/QueryState'
 import { api } from '@/lib/api'
 import {
-  loadMoreOverlaps,
   useOverlapMutation,
   useOverlaps,
   type Overlap,
-  type OverlapPage,
   type OverlapSide,
   type OverlapTicket,
 } from '@/lib/overlaps'
@@ -24,42 +21,38 @@ export function OverlapsPage() {
         ticket is hidden, the responsible team is named so you can decide whether to share access. Link, merge, or dismiss
         each one.
       </p>
-      <QueryState query={overlaps}>{(page) => <OverlapList firstPage={page} />}</QueryState>
+      <QueryState query={overlaps}>
+        {(data) => (
+          <OverlapList
+            overlaps={data.pages.flatMap((page) => page.overlaps)}
+            hasMore={overlaps.hasNextPage}
+            loadingMore={overlaps.isFetchingNextPage}
+            error={overlaps.isFetchNextPageError ? overlaps.error : null}
+            onMore={() => overlaps.fetchNextPage()}
+          />
+        )}
+      </QueryState>
     </>
   )
 }
 
-function OverlapList({ firstPage }: { firstPage: OverlapPage }) {
-  const [more, setMore] = useState<Overlap[]>([])
-  const [nextId, setNextId] = useState(firstPage.next_id)
-  const [loadingMore, setLoadingMore] = useState(false)
-  const [error, setError] = useState<Error | null>(null)
-  const overlaps = [...firstPage.overlaps, ...more]
-  const firstKey = firstPage.overlaps.map((overlap) => overlap.id).join(',')
-
-  useEffect(() => {
-    setMore([])
-    setNextId(firstPage.next_id)
-  }, [firstKey, firstPage.next_id])
+function OverlapList({
+  overlaps,
+  hasMore,
+  loadingMore,
+  error,
+  onMore,
+}: {
+  overlaps: Overlap[]
+  hasMore: boolean
+  loadingMore: boolean
+  error: Error | null
+  onMore: () => void
+}) {
   const dismiss = useOverlapMutation((id) => api('POST', `/overlaps/${id}/dismiss`))
   const link = useOverlapMutation((id) => api('POST', `/overlaps/${id}/link`))
   const merge = useOverlapMutation((id, keep_ticket_id: number) => api('POST', `/overlaps/${id}/merge`, { keep_ticket_id }))
   const actionError = dismiss.error ?? link.error ?? merge.error ?? error
-
-  const showMore = async () => {
-    if (!nextId) return
-    setLoadingMore(true)
-    try {
-      const page = await loadMoreOverlaps(nextId)
-      setMore((current) => [...current, ...page.overlaps])
-      setNextId(page.next_id)
-      setError(null)
-    } catch (caught) {
-      setError(caught instanceof Error ? caught : new Error('Could not load more overlaps'))
-    } finally {
-      setLoadingMore(false)
-    }
-  }
 
   if (overlaps.length === 0) return <p className="muted">No open overlaps.</p>
 
@@ -100,8 +93,8 @@ function OverlapList({ firstPage }: { firstPage: OverlapPage }) {
           </li>
         ))}
       </ul>
-      {nextId && (
-        <button type="button" className="secondary" disabled={loadingMore} onClick={showMore}>
+      {hasMore && (
+        <button type="button" className="secondary" disabled={loadingMore} onClick={onMore}>
           Show more
         </button>
       )}

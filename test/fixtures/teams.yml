@@ -1,5 +1,7 @@
 platform:
   name: Platform
+  organization: acme
 
 rivals:
   name: Rivals
+  organization: acme

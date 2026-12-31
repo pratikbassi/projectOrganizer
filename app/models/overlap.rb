@@ -42,19 +42,20 @@ class Overlap < ApplicationRecord
 
   # Keeps one ticket, moves the other's comments and links onto it, then deletes the other.
   def merge!(keep_ticket_id)
-    keep, absorb = tickets.partition { it.id == keep_ticket_id.to_i }.map(&:first)
-    unless keep && absorb
-      errors.add(:keep_ticket_id, "must be one of the overlapping tickets")
-      raise ActiveRecord::RecordInvalid, self
-    end
+    transaction do
+      lock_for_merge!
+      keep, absorb = tickets.partition { it.id == keep_ticket_id.to_i }.map(&:first)
+      reject_merge!("Choose one of the overlapping tickets to keep") unless keep && absorb
 
-    with_project_locks(keep, absorb) do
-      transaction do
-        keep.update!(description: merged_description(keep, absorb))
-        move_comments(absorb, keep)
-        move_links(absorb, keep)
-        absorb.destroy!
+      description = merged_description(keep, absorb)
+      if description.length > Ticket::DESCRIPTION_LIMIT
+        reject_merge!("Together these descriptions are too long to merge. Shorten one first.")
       end
+
+      keep.update!(description:)
+      move_comments(absorb, keep)
+      move_links(absorb, keep)
+      absorb.destroy!
     end
   end
 
@@ -69,22 +70,29 @@ class Overlap < ApplicationRecord
       return if ticket.blank? || other_ticket.blank?
       errors.add(:other_ticket_id, "can't be the same ticket") if ticket_id == other_ticket_id
       errors.add(:other_ticket_id, "must belong to another team") if ticket.team_id == other_ticket.team_id
+      if ticket.team&.organization_id && other_ticket.team&.organization_id &&
+          ticket.team.organization_id != other_ticket.team.organization_id
+        errors.add(:other_ticket_id, "must belong to the same organization")
+      end
     end
 
-    def with_project_locks(keep, absorb, &block)
-      projects = [ keep.project, absorb.project ].uniq.sort_by(&:id)
-      lock_projects(projects, &block)
+    # Reloads after locking, so a merge that waited for another one sees its result.
+    # Projects are locked before tickets, the same order ticket edits use.
+    def lock_for_merge!
+      ticket_ids = [ ticket_id, other_ticket_id ]
+      Project.where(id: Ticket.where(id: ticket_ids).select(:project_id)).order(:id).lock.load
+      Ticket.where(id: ticket_ids).order(:id).lock.load
+      reload
+      raise ActiveRecord::RecordNotFound unless open?
     end
 
-    def lock_projects(projects, &block)
-      return yield if projects.empty?
-
-      projects.first.with_lock { lock_projects(projects.drop(1), &block) }
+    def reject_merge!(message)
+      errors.add(:base, message)
+      raise ActiveRecord::RecordInvalid, self
     end
 
     def merged_description(keep, absorb)
-      extra = [ absorb.title, absorb.description.presence ].compact.join("\n")
-      [ keep.description.presence, extra ].compact.join("\n\n").truncate(10_000, omission: "")
+      [ keep.description, absorb.title, absorb.description ].compact_blank.join("\n\n")
     end
 
     def move_comments(absorb, keep)
@@ -100,22 +108,15 @@ class Overlap < ApplicationRecord
     end
 
     def rewrite_link(link, absorb, keep)
-      from_id = link.from_ticket_id == absorb.id ? keep.id : link.from_ticket_id
-      to_id = link.to_ticket_id == absorb.id ? keep.id : link.to_ticket_id
-      return if from_id == to_id
+      ids = [ link.from_ticket_id, link.to_ticket_id ].map { it == absorb.id ? keep.id : it }
+      return if ids.uniq.one?
 
-      TicketLink.find_or_create_by!(from_ticket_id: from_id, to_ticket_id: to_id, kind: link.kind)
+      # Related links are stored with the lower id first, so look them up that way too.
+      ids.sort! if link.related?
+      TicketLink.find_or_create_by!(from_ticket_id: ids.first, to_ticket_id: ids.last, kind: link.kind)
     end
 
     def broadcast_team_change
       OverlapDetector.broadcast(ticket.project, other_ticket.project)
-    end
-
-    def broadcast_teams
-      (ticket.project.teams + other_ticket.project.teams).uniq
-    end
-
-    def team_change
-      { changed: "overlaps" }
     end
 end

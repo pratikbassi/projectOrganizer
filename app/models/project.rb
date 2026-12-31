@@ -45,6 +45,12 @@ class Project < ApplicationRecord
     team.memberships.exists?(user_id: user.id)
   end
 
+  # Which of a person's teams to open this project under. The owning team comes first.
+  def open_team_id_for(team_ids)
+    shared = project_teams.map(&:team_id) & team_ids
+    shared.include?(team_id) ? team_id : shared.first
+  end
+
   private
     def add_default_columns
       columns.insert_all!(DEFAULT_COLUMNS.each_with_index.map { |name, index|

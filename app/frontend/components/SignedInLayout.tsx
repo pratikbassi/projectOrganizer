@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { Link, Navigate, NavLink, Outlet, useNavigate } from 'react-router'
+import { CreateTeamFields } from '@/components/CreateTeamFields'
 import { Dialog } from '@/components/Dialog'
-import { Field, Form } from '@/components/Form'
+import { Form } from '@/components/Form'
 import { QueryState } from '@/components/QueryState'
 import { useLiveTeams } from '@/lib/live'
 import { useOverlapCount } from '@/lib/overlaps'
@@ -58,7 +59,7 @@ function SignedInApp({ user, teams }: { user: User; teams: Team[] }) {
         <Dialog title="Create team" onClose={() => setCreatingTeam(false)}>
           {(close) => (
             <Form mutation={createTeam} submitLabel="Create team" onSuccess={close}>
-              <Field label="Team name" name="name" autoComplete="organization" />
+              <CreateTeamFields />
             </Form>
           )}
         </Dialog>

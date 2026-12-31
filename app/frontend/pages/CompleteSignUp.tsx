@@ -32,7 +32,8 @@ export function CompleteSignUp() {
               readOnly
             />
             <Field label="Your name" name="name" autoComplete="name" />
-            <Field label="Team name" name="team_name" autoComplete="organization" />
+            <Field label="Organization name" name="organization_name" autoComplete="organization" />
+            <Field label="Team name" name="team_name" autoComplete="off" />
             <NewPasswordField />
           </Form>
         )}

@@ -7,7 +7,10 @@ class Api::SignUpsController < Api::BaseController
   end
 
   def create
-    sign_up = SignUp.new(email_address: @email_address, name: params[:name], password: params[:password], team_name: params[:team_name])
+    sign_up = SignUp.new(
+      email_address: @email_address, name: params[:name], password: params[:password],
+      team_name: params[:team_name], organization_name: params[:organization_name]
+    )
 
     if sign_up.save
       start_new_session_for sign_up.user

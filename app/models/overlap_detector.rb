@@ -1,6 +1,8 @@
 # Finds candidate tickets for the current similarity checker and stores open overlap suggestions.
 # People link, merge, or dismiss those suggestions.
 class OverlapDetector
+  CANDIDATE_LIMIT = 200
+
   def self.scan(ticket)
     new(ticket).scan
   end
@@ -10,11 +12,9 @@ class OverlapDetector
   end
 
   def self.close_same_team(project)
-    ids = Overlap.open.joins(:ticket).where(tickets: { project_id: project.id }).includes(:ticket, :other_ticket)
+    ids = Overlap.open.involving_id(project.tickets.select(:id)).includes(:ticket, :other_ticket)
       .select { it.ticket.team_id == it.other_ticket.team_id }.map(&:id)
-    return if ids.empty?
-
-    close_ids(ids)
+    close_ids(ids) if ids.any?
   end
 
   def self.broadcast(*projects)
@@ -32,51 +32,55 @@ class OverlapDetector
     @ticket = ticket
   end
 
+  # Scores every candidate once, so closing and opening overlaps always agree.
   def scan
-    close_stale
-    return unless scannable?
-
-    rows = []
-    matched = []
-    open_for_ticket = Overlap.open_count_for(ticket.id)
-    now = Time.current
-
-    ranked_matches.each do |other, score|
-      break if open_for_ticket >= Overlap::MAX_OPEN_PER_TICKET
-      next if Overlap.open_count_for(other.id) >= Overlap::MAX_OPEN_PER_TICKET
-      next if already_paired?(other)
-      next if linked?(other)
-
-      first, second = pair_ids(other)
-      rows << { ticket_id: first, other_ticket_id: second, score:, status: "open", created_at: now, updated_at: now }
-      matched << other
-      open_for_ticket += 1
-    end
-
-    return if rows.empty?
-
-    Overlap.insert_all(rows, unique_by: [ :ticket_id, :other_ticket_id ])
-    self.class.broadcast(ticket.project, *matched.map(&:project))
+    matches = ticket.project.archived? ? [] : ranked_matches
+    close_stale(matches)
+    open_new(matches)
+    broadcast_open
   end
 
   private
     attr_reader :ticket
 
-    def scannable?
-      !ticket.project.archived?
+    def close_stale(matches)
+      matched_ids = matches.map { |other, _score| other.id }.to_set
+      stale_ids = Overlap.open.involving(ticket).reject { |overlap| matched_ids.include?(partner_id(overlap)) }.map(&:id)
+      self.class.close_ids(stale_ids) if stale_ids.any?
     end
 
-    def close_stale
-      overlaps = Overlap.open.involving(ticket).includes(ticket: [ :project, :comments ], other_ticket: [ :project, :comments ])
-      return if overlaps.empty?
+    def open_new(matches)
+      slots = Overlap::MAX_OPEN_PER_TICKET - Overlap.open_count_for(ticket.id)
+      return if slots <= 0 || matches.empty?
 
-      others = overlaps.map { it.ticket_id == ticket.id ? it.other_ticket : it.ticket }
-      matched_ids = checker_matches(others).map { it[:ticket].id }.to_set
-      stale_ids = overlaps.filter_map do |overlap|
-        other = overlap.ticket_id == ticket.id ? overlap.other_ticket : overlap.ticket
-        overlap.id if ticket.team_id == other.team_id || ticket.project.archived? || other.project.archived? || matched_ids.exclude?(other.id)
+      unavailable = unavailable_ids(matches.map { |other, _score| other.id })
+      now = Time.current
+      rows = matches.reject { |other, _score| unavailable.include?(other.id) }.first(slots).map do |other, score|
+        first, second = [ ticket.id, other.id ].minmax
+        { ticket_id: first, other_ticket_id: second, score:, status: "open", created_at: now, updated_at: now }
       end
-      self.class.close_ids(stale_ids) if stale_ids.any?
+      Overlap.insert_all(rows, unique_by: [ :ticket_id, :other_ticket_id ]) if rows.any?
+    end
+
+    # Tickets already paired or linked with this one, and tickets that have reached their limit.
+    def unavailable_ids(ids)
+      paired = Overlap.involving(ticket).pluck(:ticket_id, :other_ticket_id).flatten
+      linked = TicketLink.involving(ticket).pluck(:from_ticket_id, :to_ticket_id).flatten
+      open_counts = Overlap.open.involving_id(ids).pluck(:ticket_id, :other_ticket_id).flatten.tally
+      full = open_counts.select { |_id, count| count >= Overlap::MAX_OPEN_PER_TICKET }.keys
+      (paired + linked + full).to_set
+    end
+
+    # Also covers a renamed ticket whose overlaps didn't change, because Overlaps shows its title.
+    def broadcast_open
+      ids = Overlap.open.involving(ticket).map { partner_id(it) }
+      return if ids.empty?
+
+      self.class.broadcast(ticket.project, *Project.where(id: Ticket.where(id: ids).select(:project_id)))
+    end
+
+    def partner_id(overlap)
+      overlap.ticket_id == ticket.id ? overlap.other_ticket_id : overlap.ticket_id
     end
 
     def ranked_matches
@@ -90,23 +94,29 @@ class OverlapDetector
     end
 
     def candidates
-      Ticket.joins(:project).merge(Project.active)
+      scope = Ticket.joins(:project).merge(Project.active)
         .where.not(id: ticket.id)
-        .where.not(team_id: ticket.team_id)
-        .includes(:comments, :project)
-        .to_a
+        .where(team_id: peer_teams)
+      ids = title_candidate_ids(scope) | paired_candidate_ids(scope)
+      Ticket.where(id: ids).includes(:comments, :project).to_a
     end
 
-    def already_paired?(other)
-      first, second = pair_ids(other)
-      Overlap.exists?(ticket_id: first, other_ticket_id: second)
+    # Tickets are only ever compared within one organization.
+    def peer_teams
+      Team.where(organization_id: ticket.team.organization_id).where.not(id: ticket.team_id)
     end
 
-    def linked?(other)
-      TicketLink.where(from_ticket_id: [ ticket.id, other.id ], to_ticket_id: [ ticket.id, other.id ]).exists?
+    def title_candidate_ids(scope)
+      patterns = TfIdf.tokenize(ticket.title).uniq.map { "%#{Ticket.sanitize_sql_like(it)}%" }
+      return [] if patterns.empty?
+
+      closest = Ticket.sanitize_sql_array([ "similarity(tickets.title, ?) DESC, tickets.id", ticket.title ])
+      scope.where("tickets.title ILIKE ANY (ARRAY[?])", patterns).order(Arel.sql(closest)).limit(CANDIDATE_LIMIT).pluck(:id)
     end
 
-    def pair_ids(other)
-      [ ticket.id, other.id ].minmax
+    # Keep tickets already in an open overlap, even when 200 closer titles exist.
+    def paired_candidate_ids(scope)
+      ids = Overlap.open.involving(ticket).map { partner_id(it) }
+      scope.where(id: ids).pluck(:id)
     end
 end

@@ -1,17 +1,18 @@
 class Api::OverlapsController < Api::BaseController
   PAGE_LIMIT = 40
+  SIDES = { ticket: [ { project: :project_teams }, :team ], other_ticket: [ { project: :project_teams }, :team ] }.freeze
 
   before_action :set_overlap, only: %i[ dismiss link merge ]
   before_action :require_dismiss, only: :dismiss
   before_action :require_resolve, only: %i[ link merge ]
 
   def index
-    overlaps, next_id = overlap_page
-    render json: {
-      overlaps: overlaps.map { overlap_json(it) },
-      next_id:,
-      open_count: visible_overlaps.count
-    }
+    overlaps, next_cursor = overlap_page
+    render json: { overlaps: overlaps.map { overlap_json(it) }, next_cursor: }
+  end
+
+  def count
+    render json: { open_count: visible_overlaps.count }
   end
 
   def dismiss
@@ -27,22 +28,17 @@ class Api::OverlapsController < Api::BaseController
   def merge
     @overlap.merge!(params[:keep_ticket_id])
     head :no_content
-  rescue ActiveRecord::RecordInvalid
-    render_errors @overlap.errors
+  rescue ActiveRecord::RecordInvalid => error
+    render_error error.record.errors.full_messages.to_sentence, :unprocessable_entity
   end
 
   private
     def set_overlap
-      @overlap = visible_overlaps.includes(ticket: [ { project: :project_teams }, :team ], other_ticket: [ { project: :project_teams }, :team ]).find(params[:id])
+      @overlap = visible_overlaps.includes(SIDES).find(params[:id])
     end
 
     def require_dismiss
-      projects = visible_projects
-      if projects.any? && projects.all?(&:archived?)
-        render_error "This project is archived. Restore it to make changes.", :conflict
-      elsif projects.none? { |project| !project.archived? && project.access_for(Current.user) == "editor" }
-        render_error "You can view this project but not change it", :forbidden
-      end
+      render_error "You can view this project but not change it", :forbidden unless can_dismiss?(@overlap)
     end
 
     def require_resolve
@@ -56,28 +52,28 @@ class Api::OverlapsController < Api::BaseController
       end
     end
 
+    # At least one ticket is on an active project this person can open, and the overlap is inside
+    # one of their organizations. Both tickets share an organization, so checking one is enough.
     def visible_overlaps
-      ticket_ids = Ticket.where(project_id: accessible_projects.select(:id)).select(:id)
-      Overlap.open.where(ticket_id: ticket_ids).or(Overlap.open.where(other_ticket_id: ticket_ids))
-    end
-
-    def accessible_projects
-      Project.accessible_to(Current.user).active
+      on_open_projects = Ticket.where(project_id: Project.accessible_to(Current.user).active.select(:id)).select(:id)
+      organization_teams = Team.where(organization_id: Current.user.teams.select(:organization_id))
+      Overlap.open.involving_id(on_open_projects)
+        .where(ticket_id: Ticket.where(team_id: organization_teams).select(:id))
     end
 
     def overlap_page
-      scope = visible_overlaps.includes(ticket: [ { project: :project_teams }, :team ], other_ticket: [ { project: :project_teams }, :team ])
-        .order(score: :desc, id: :desc)
-      scope = after_overlap(scope) if params[:after_id].present?
+      scope = visible_overlaps.includes(SIDES).order(score: :desc, id: :desc)
+      scope = after_cursor(scope) if params[:after_id].present?
       records = scope.limit(page_limit + 1).to_a
-      [ records.first(page_limit), records[page_limit]&.id ]
+      page = records.first(page_limit)
+      [ page, (page.last.slice(:id, :score) if records.size > page_limit) ]
     end
 
-    def after_overlap(scope)
-      overlap = visible_overlaps.find(params[:after_id])
+    # The table name is quoted because OVERLAPS is a reserved word in PostgreSQL.
+    def after_cursor(scope)
       scope.where(
-        "overlaps.score < :score OR (overlaps.score = :score AND overlaps.id < :id)",
-        score: overlap.score, id: overlap.id
+        '"overlaps"."score" < :score OR ("overlaps"."score" = :score AND "overlaps"."id" < :id)',
+        score: params[:after_score].to_f, id: params[:after_id].to_i
       )
     end
 
@@ -111,13 +107,9 @@ class Api::OverlapsController < Api::BaseController
           title: ticket.title,
           project_id: ticket.project_id,
           project_name: project.name,
-          open_team_id: open_team_id(project)
+          open_team_id: project.open_team_id_for(current_team_ids)
         }
       )
-    end
-
-    def visible_projects
-      @overlap.tickets.map(&:project).select { accessible?(it) }
     end
 
     def accessible?(project)
@@ -125,20 +117,10 @@ class Api::OverlapsController < Api::BaseController
     end
 
     def accessible_project_ids
-      @accessible_project_ids ||= accessible_projects.pluck(:id).to_set
-    end
-
-    def open_team_id(project)
-      ids = project.project_teams.map(&:team_id)
-      memberships = current_team_ids
-      (ids & memberships).find { it == project.team_id } || (ids & memberships).first
+      @accessible_project_ids ||= Project.accessible_to(Current.user).pluck(:id).to_set
     end
 
     def current_team_ids
       @current_team_ids ||= Current.user.memberships.pluck(:team_id)
-    end
-
-    def page_limit
-      (params[:limit].presence || PAGE_LIMIT).to_i.clamp(1, 100)
     end
 end

@@ -8,12 +8,20 @@ class ProjectTeam < ApplicationRecord
 
   validates :team_id, uniqueness: { scope: :project_id }
   validate :owner_stays_an_editor
+  validate :team_is_in_the_organization
 
   after_destroy :return_tickets_to_owner
 
   private
     def owner_stays_an_editor
       errors.add(:access, "can't be view-only for the owning team") if project && team_id == project.team_id && viewer?
+    end
+
+    def team_is_in_the_organization
+      return if team.blank? || project&.team.blank?
+      return if team.organization_id == project.team.organization_id
+
+      errors.add(:team_id, "must belong to the same organization")
     end
 
     def return_tickets_to_owner

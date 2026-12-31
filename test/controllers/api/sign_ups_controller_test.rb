@@ -29,16 +29,16 @@ class Api::SignUpsControllerTest < ActionDispatch::IntegrationTest
     assert_response :created
 
     user = User.find_by!(email_address: "fresh@example.com")
-    assert_equal [ [ "New Team", "owner" ] ], user.memberships.map { [ it.team.name, it.role ] }
+    assert_equal [ [ "New Team", "owner", "New Org" ] ], user.memberships.map { [ it.team.name, it.role, it.team.organization.name ] }
     get api_session_path
     assert_equal user.id, response.parsed_body.dig("user", "id")
   end
 
   test "reports every invalid field and creates nothing" do
-    assert_no_difference [ "User.count", "Team.count" ] do
-      post api_sign_up_path, params: { token: @token, name: "", password: "short", team_name: "" }, as: :json
+    assert_no_difference [ "User.count", "Team.count", "Organization.count" ] do
+      post api_sign_up_path, params: { token: @token, name: "", password: "short", team_name: "", organization_name: "" }, as: :json
     end
-    assert_equal %w[name password team_name], response.parsed_body["errors"].keys.sort
+    assert_equal %w[name organization_name password team_name], response.parsed_body["errors"].keys.sort
   end
 
   test "takes the address from the link, not the request" do
@@ -61,6 +61,6 @@ class Api::SignUpsControllerTest < ActionDispatch::IntegrationTest
 
   private
     def valid_params
-      { token: @token, name: "Fresh", password: "long-enough-password", team_name: "New Team" }
+      { token: @token, name: "Fresh", password: "long-enough-password", team_name: "New Team", organization_name: "New Org" }
     end
 end

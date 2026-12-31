@@ -69,10 +69,12 @@ class Api::Projects::TicketsController < Api::Projects::BaseController
       end
 
       blocked = Ticket.blocked_ids(tickets.map(&:id)).to_set
+      matching_counts = scope.group(:column_id).count.transform_keys(&:to_s)
       {
         tickets: tickets.map { it.slice(SUMMARY_FIELDS).merge(blocked: blocked.include?(it.id)) },
         counts: column_counts,
-        matching: scope.count,
+        matching: matching_counts.values.sum,
+        matching_counts:,
         total: @project.tickets.count,
         next_ids:
       }
@@ -132,10 +134,6 @@ class Api::Projects::TicketsController < Api::Projects::BaseController
 
     def column_counts
       @project.tickets.group(:column_id).count.transform_keys(&:to_s)
-    end
-
-    def page_limit
-      (params[:limit].presence || PAGE_LIMIT).to_i.clamp(1, 100)
     end
 
     def default_team_id

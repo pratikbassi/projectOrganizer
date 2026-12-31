@@ -24,6 +24,10 @@ class Api::BaseController < ApplicationController
   end
 
   private
+    def page_limit
+      (params[:limit].presence || self.class::PAGE_LIMIT).to_i.clamp(1, 100)
+    end
+
     def render_error(message, status)
       render json: { errors: { base: [ message ] } }, status:
     end
@@ -45,7 +49,13 @@ class Api::BaseController < ApplicationController
 
       {
         user: user.slice(:id, :name, :email_address),
-        teams: user.memberships.includes(:team).order(:id).map { { id: it.team_id, name: it.team.name, role: it.role } }
+        teams: user.memberships.includes(team: :organization).order(:id).map { |membership|
+          team = membership.team
+          {
+            id: team.id, name: team.name, role: membership.role,
+            organization_id: team.organization_id, organization_name: team.organization.name
+          }
+        }
       }
     end
 end
