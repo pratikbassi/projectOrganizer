@@ -15,17 +15,21 @@ export function Home() {
 
   if (teams.length > 1) {
     return (
-      <section>
-        <h1>Your teams</h1>
-        <ul className="list">
-          {teams.map((team) => (
-            <li key={team.id}>
-              <Link to={`/teams/${team.id}`}>{team.name}</Link>
-            </li>
-          ))}
-        </ul>
-        <CreateTeamForm mutation={createTeam} />
-      </section>
+      <div className="dashboard">
+        <section>
+          <h1>Your teams</h1>
+          <ul className="list">
+            {teams.map((team) => (
+              <li key={team.id}>
+                <Link to={`/teams/${team.id}`}>{team.name}</Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section>
+          <CreateTeamForm mutation={createTeam} />
+        </section>
+      </div>
     )
   }
 

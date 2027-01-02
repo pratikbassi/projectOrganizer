@@ -60,6 +60,8 @@ export function useTickets(projectId: number, filters: TicketFilters) {
   return useQuery({
     queryKey: ticketsKey(projectId, filters),
     queryFn: () => api<TicketPage>('GET', `${ticketsPath(projectId)}${ticketsQuery(filters)}`),
+    // Keep the current board on screen while a new search or filter loads.
+    placeholderData: (previous) => previous,
   })
 }
 

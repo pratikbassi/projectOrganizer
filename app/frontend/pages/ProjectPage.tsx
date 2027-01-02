@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router'
 import { BoardFilters } from '@/components/BoardFilters'
@@ -30,6 +30,8 @@ import {
 } from '@/lib/projects'
 
 const DRAG_THRESHOLD = 6
+const TOUCH_HOLD_MS = 250
+const SEARCH_DEBOUNCE_MS = 1000
 
 type OpenDialog = { ticketId: number } | { newIn: number } | null
 
@@ -40,7 +42,9 @@ export function ProjectPage() {
 
   return (
     <>
-      <Link to={`/teams/${team.id}`}>Back to {team.name}</Link>
+      <Link to={`/teams/${team.id}`} className="back-link">
+        Back to {team.name}
+      </Link>
       <QueryState query={board}>
         {(project) => (
           <>
@@ -57,25 +61,33 @@ function BoardLoader({ board }: { board: Board }) {
   const [filters, setFilters] = useState<TicketFilters>(emptyFilters)
   const [applied, setApplied] = useState<TicketFilters>(emptyFilters)
   const tickets = useTickets(board.id, applied)
+  const { data: members } = useParticipants(board.id)
+  const loading = filters.query !== applied.query || tickets.isFetching
 
   useEffect(() => {
-    const timeout = window.setTimeout(() => setApplied(filters), filters.query === applied.query ? 0 : 200)
+    const timeout = window.setTimeout(
+      () => setApplied(filters),
+      filters.query === applied.query ? 0 : SEARCH_DEBOUNCE_MS,
+    )
     return () => window.clearTimeout(timeout)
   }, [filters, applied.query])
 
   return (
-    <QueryState query={tickets}>
-      {(page) => (
-        <BoardView
-          key={board.id}
-          board={board}
-          page={page}
-          filters={filters}
-          applied={applied}
-          onFilters={setFilters}
-        />
+    <>
+      <BoardFilters
+        filters={filters}
+        members={members}
+        teams={board.teams}
+        matching={tickets.data?.matching ?? 0}
+        total={tickets.data?.total ?? 0}
+        loading={loading}
+        onChange={setFilters}
+      />
+      {tickets.error && !tickets.data && <ErrorMessage error={tickets.error} />}
+      {tickets.data && (
+        <BoardView key={board.id} board={board} page={tickets.data} applied={applied} />
       )}
-    </QueryState>
+    </>
   )
 }
 
@@ -146,19 +158,7 @@ function EditProjectDialog({ project, onClose }: { project: Board; onClose: () =
   )
 }
 
-function BoardView({
-  board,
-  page,
-  filters,
-  applied,
-  onFilters,
-}: {
-  board: Board
-  page: TicketPage
-  filters: TicketFilters
-  applied: TicketFilters
-  onFilters: (filters: TicketFilters) => void
-}) {
+function BoardView({ board, page, applied }: { board: Board; page: TicketPage; applied: TicketFilters }) {
   const { data: members } = useParticipants(board.id)
   const queryClient = useQueryClient()
   const move = useMoveTicket(board.id, applied)
@@ -185,65 +185,92 @@ function BoardView({
   }, [tickets])
   const draggedTicket = draggingId ? tickets.find((ticket) => ticket.id === draggingId) : undefined
 
-  const startDrag = (ticketId: number, event: ReactPointerEvent) => {
-    if (!board.can_edit || event.button !== 0) return
+  const startDrag = useCallback(
+    (ticketId: number, event: ReactPointerEvent) => {
+      if (!board.can_edit || event.button !== 0) return
 
-    dragged.current = false
-    const startX = event.clientX
-    const startY = event.clientY
-    let active = false
+      dragged.current = false
+      const startX = event.clientX
+      const startY = event.clientY
+      const touch = event.pointerType === 'touch'
+      let active = false
+      let ready = !touch
+      let holdTimer = 0
 
-    const onMove = (moveEvent: PointerEvent) => {
-      if (!active && Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) < DRAG_THRESHOLD) return
-      active = true
-      dragged.current = true
-      setDraggingId(ticketId)
-      requestAnimationFrame(() => {
-        if (!preview.current) return
-        preview.current.style.left = `${moveEvent.clientX}px`
-        preview.current.style.top = `${moveEvent.clientY}px`
-      })
-      const next = dropTargetAt(moveEvent.clientX, moveEvent.clientY, ticketId)
-      setDropTarget((current) => (sameDrop(current, next) ? current : next))
-    }
+      const clearHold = () => {
+        if (holdTimer) window.clearTimeout(holdTimer)
+        holdTimer = 0
+      }
 
-    const stop = (upEvent: PointerEvent) => {
-      window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', stop)
-      window.removeEventListener('pointercancel', cancel)
-      setDraggingId(null)
-      setDropTarget(null)
-      if (!active) return
+      const onMove = (moveEvent: PointerEvent) => {
+        const distance = Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY)
+        if (!ready) {
+          if (distance >= DRAG_THRESHOLD) cancel()
+          return
+        }
+        if (!active && distance < DRAG_THRESHOLD) return
+        active = true
+        dragged.current = true
+        if (moveEvent.cancelable) moveEvent.preventDefault()
+        setDraggingId(ticketId)
+        requestAnimationFrame(() => {
+          if (!preview.current) return
+          preview.current.style.left = `${moveEvent.clientX}px`
+          preview.current.style.top = `${moveEvent.clientY}px`
+        })
+        const next = dropTargetAt(moveEvent.clientX, moveEvent.clientY, ticketId)
+        setDropTarget((current) => (sameDrop(current, next) ? current : next))
+      }
 
-      const visual = dropTargetAt(upEvent.clientX, upEvent.clientY, ticketId)
-      const ticket = tickets.find((item) => item.id === ticketId)
-      if (!visual || !ticket) return
-      const nextId = page.next_ids[String(visual.columnId)]
-      const target = resolveDrop(visual, nextId)
-      if (alreadyPlaced(tickets, ticket, target, page.next_ids[String(ticket.column_id)])) return
-      move.mutate({ id: ticket.id, column_id: target.columnId, before_id: target.beforeId })
-    }
+      const stop = (upEvent: PointerEvent) => {
+        cleanup()
+        setDraggingId(null)
+        setDropTarget(null)
+        if (!active) return
 
-    const cancel = () => {
-      window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', stop)
-      window.removeEventListener('pointercancel', cancel)
-      setDraggingId(null)
-      setDropTarget(null)
-    }
+        const visual = dropTargetAt(upEvent.clientX, upEvent.clientY, ticketId)
+        const ticket = tickets.find((item) => item.id === ticketId)
+        if (!visual || !ticket) return
+        const nextId = page.next_ids[String(visual.columnId)]
+        const target = resolveDrop(visual, nextId)
+        if (alreadyPlaced(tickets, ticket, target, page.next_ids[String(ticket.column_id)])) return
+        move.mutate({ id: ticket.id, column_id: target.columnId, before_id: target.beforeId })
+      }
 
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', stop)
-    window.addEventListener('pointercancel', cancel)
-  }
+      const cancel = () => {
+        cleanup()
+        setDraggingId(null)
+        setDropTarget(null)
+      }
 
-  const openTicket = (ticketId: number) => {
+      const cleanup = () => {
+        clearHold()
+        window.removeEventListener('pointermove', onMove)
+        window.removeEventListener('pointerup', stop)
+        window.removeEventListener('pointercancel', cancel)
+      }
+
+      if (touch) {
+        holdTimer = window.setTimeout(() => {
+          ready = true
+          holdTimer = 0
+        }, TOUCH_HOLD_MS)
+      }
+
+      window.addEventListener('pointermove', onMove, { passive: false })
+      window.addEventListener('pointerup', stop)
+      window.addEventListener('pointercancel', cancel)
+    },
+    [board.can_edit, move.mutate, page.next_ids, tickets],
+  )
+
+  const openTicket = useCallback((ticketId: number) => {
     if (dragged.current) {
       dragged.current = false
       return
     }
     setDialog({ ticketId })
-  }
+  }, [])
 
   const showMore = async (columnId: number) => {
     const columnTickets = ticketsByColumn.get(columnId) ?? []
@@ -267,14 +294,6 @@ function BoardView({
   return (
     <>
       {move.error && <ErrorMessage error={move.error} />}
-      <BoardFilters
-        filters={filters}
-        members={members}
-        teams={board.teams}
-        matching={page.matching}
-        total={page.total}
-        onChange={onFilters}
-      />
       {filtering && page.matching === 0 && <p className="muted">No tickets match these filters.</p>}
       <div className="board">
         {board.columns.map((column) => {

@@ -22,6 +22,7 @@ export function SignedInLayout() {
 function SignedInApp({ user, teams }: { user: User; teams: Team[] }) {
   const signOut = useSignOut()
   const navigate = useNavigate()
+  const [menuOpen, setMenuOpen] = useState(false)
   const [creatingTeam, setCreatingTeam] = useState(false)
   const createTeam = useCreateTeam((team) => {
     setCreatingTeam(false)
@@ -29,28 +30,50 @@ function SignedInApp({ user, teams }: { user: User; teams: Team[] }) {
   })
   const overlapCount = useOverlapCount().data?.open_count ?? 0
 
+  const closeMenu = () => setMenuOpen(false)
+
   return (
     <LiveTeams teamIds={teams.map((team) => team.id)}>
       <header className="top-bar">
         <Link to="/" className="brand">
           Project Organizer
         </Link>
-        <nav aria-label="Teams">
-          {teams.map((team) => (
-            <NavLink key={team.id} to={`/teams/${team.id}`}>
-              {team.name}
-            </NavLink>
-          ))}
-          <NavLink to="/progress">Progress</NavLink>
-          <NavLink to="/overlaps">{overlapCount > 0 ? `Overlaps (${overlapCount})` : 'Overlaps'}</NavLink>
-        </nav>
-        <button type="button" className="secondary" onClick={() => setCreatingTeam(true)}>
-          Create team
+        <button
+          type="button"
+          className="secondary menu-toggle"
+          aria-expanded={menuOpen}
+          aria-controls="app-menu"
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          Menu
         </button>
-        <span className="account">{user.name}</span>
-        <button type="button" className="secondary" onClick={() => signOut.mutate()} disabled={signOut.isPending}>
-          Sign out
-        </button>
+        <div id="app-menu" className={menuOpen ? 'nav-panel open' : 'nav-panel'} onClick={closeMenu}>
+          <nav aria-label="Teams">
+            {teams.map((team) => (
+              <NavLink key={team.id} to={`/teams/${team.id}`}>
+                {team.name}
+              </NavLink>
+            ))}
+            <NavLink to="/progress">Progress</NavLink>
+            <NavLink to="/overlaps">{overlapCount > 0 ? `Overlaps (${overlapCount})` : 'Overlaps'}</NavLink>
+          </nav>
+          <div className="account-actions">
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                closeMenu()
+                setCreatingTeam(true)
+              }}
+            >
+              Create team
+            </button>
+            <span className="account">{user.name}</span>
+            <button type="button" className="secondary" onClick={() => signOut.mutate()} disabled={signOut.isPending}>
+              Sign out
+            </button>
+          </div>
+        </div>
       </header>
       <main className="page">
         <Outlet />

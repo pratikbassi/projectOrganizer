@@ -13,24 +13,34 @@ export function ProgressPage() {
           projects.length === 0 ? (
             <p className="muted">No projects to show yet.</p>
           ) : (
-            <ul className="list">
-              {projects.map((project) => (
-                <li key={project.id}>
-                  <div className="person">
-                    <Link to={`/teams/${project.open_team_id}/projects/${project.id}`}>{project.name}</Link>
-                    <span className="muted">{project.team.name}</span>
-                    <span className="muted">
-                      {project.columns.map((column) => `${column.name} ${column.ticket_count}`).join(' · ')}
-                    </span>
-                    {project.teams.length > 1 && (
-                      <span className="muted">
-                        {project.teams.map((team) => `${team.name} ${team.ticket_count}`).join(' · ')}
+            <section className="dashboard-panel">
+              <ul className="list card-grid">
+                {projects.map((project) => (
+                  <li key={project.id}>
+                    <div className="person">
+                      <Link to={`/teams/${project.open_team_id}/projects/${project.id}`}>{project.name}</Link>
+                      <span className="muted">{project.team.name}</span>
+                      <span className="counts muted">
+                        {project.columns.map((column) => (
+                          <span key={column.id}>
+                            {column.name} {column.ticket_count}
+                          </span>
+                        ))}
                       </span>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
+                      {project.teams.length > 1 && (
+                        <span className="counts muted">
+                          {project.teams.map((team) => (
+                            <span key={team.id}>
+                              {team.name} {team.ticket_count}
+                            </span>
+                          ))}
+                        </span>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )
         }
       </QueryState>

@@ -24,6 +24,7 @@ export const TicketCard = memo(function TicketCard({
   onPointerDown,
 }: Props) {
   const className = ['ticket', dragging && 'dragging', dropBefore && 'drop-before'].filter(Boolean).join(' ')
+  const overdue = ticket.due_on ? isOverdue(ticket.due_on) : false
 
   return (
     <li
@@ -31,13 +32,18 @@ export const TicketCard = memo(function TicketCard({
       data-ticket-id={ticket.id}
       onPointerDown={draggable ? (event) => onPointerDown(ticket.id, event) : undefined}
     >
-      <button type="button" className="secondary" onClick={() => onOpen(ticket.id)}>
+      <button type="button" onClick={() => onOpen(ticket.id)}>
         <strong>{ticket.title}</strong>
         <span className="ticket-details">
           <span className={`badge ${ticket.priority}`}>{priorities[ticket.priority]}</span>
           {ticket.blocked && <span className="badge high">Blocked</span>}
           {team && <span>{team}</span>}
-          {ticket.due_on && <span>Due {formatDate(ticket.due_on)}</span>}
+          {ticket.due_on && (
+            <span className={overdue ? 'overdue' : undefined}>
+              Due {formatDate(ticket.due_on)}
+              {overdue ? ' · Overdue' : ''}
+            </span>
+          )}
           <span>{assignee ?? 'Unassigned'}</span>
           {ticket.comments_count > 0 && (
             <span>
@@ -53,4 +59,10 @@ export const TicketCard = memo(function TicketCard({
 /** Reads the date in local time. Without a time, browsers assume UTC and can show the day before. */
 function formatDate(date: string) {
   return new Date(`${date}T00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+}
+
+function isOverdue(date: string) {
+  const today = new Date()
+  const local = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+  return date < local
 }

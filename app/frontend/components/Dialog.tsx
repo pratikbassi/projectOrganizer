@@ -9,6 +9,7 @@ type Props = { title: string; onClose: () => void; children: (close: () => void)
 export function Dialog({ title, onClose, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
+  const backdropPointer = useRef(false)
   const close = () => ref.current?.close()
 
   useEffect(() => {
@@ -16,9 +17,19 @@ export function Dialog({ title, onClose, children }: Props) {
   }, [])
 
   return (
-    <dialog ref={ref} aria-labelledby={titleId} onClose={onClose}>
+    <dialog
+      ref={ref}
+      aria-labelledby={titleId}
+      onClose={onClose}
+      onPointerDown={(event) => {
+        backdropPointer.current = event.target === event.currentTarget
+      }}
+      onClick={(event) => {
+        if (backdropPointer.current && event.target === event.currentTarget) close()
+      }}
+    >
       <h2 id={titleId}>{title}</h2>
-      {children(close)}
+      <div className="dialog-body">{children(close)}</div>
       {/* Last, so that the first field gets focus when the dialog opens. */}
       <button type="button" className="secondary close" onClick={close}>
         Close

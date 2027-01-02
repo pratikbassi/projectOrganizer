@@ -17,19 +17,20 @@ export function OverlapsPage() {
     <>
       <h1>Overlaps</h1>
       <p className="muted">
-        Tickets from different teams that look similar, including work on another project. These are suggestions. If a
-        ticket is hidden, the responsible team is named so you can decide whether to share access. Link, merge, or dismiss
-        each one.
+        Similar tickets from different teams. These are suggestions: link, merge, or dismiss each one. Hidden tickets still
+        name the responsible team.
       </p>
       <QueryState query={overlaps}>
         {(data) => (
-          <OverlapList
-            overlaps={data.pages.flatMap((page) => page.overlaps)}
-            hasMore={overlaps.hasNextPage}
-            loadingMore={overlaps.isFetchingNextPage}
-            error={overlaps.isFetchNextPageError ? overlaps.error : null}
-            onMore={() => overlaps.fetchNextPage()}
-          />
+          <section className="dashboard-panel">
+            <OverlapList
+              overlaps={data.pages.flatMap((page) => page.overlaps)}
+              hasMore={overlaps.hasNextPage}
+              loadingMore={overlaps.isFetchingNextPage}
+              error={overlaps.isFetchNextPageError ? overlaps.error : null}
+              onMore={() => overlaps.fetchNextPage()}
+            />
+          </section>
         )}
       </QueryState>
     </>
@@ -59,7 +60,7 @@ function OverlapList({
   return (
     <>
       {actionError && <ErrorMessage error={actionError} />}
-      <ul className="list">
+      <ul className="list card-grid">
         {overlaps.map((overlap) => (
           <li key={overlap.id}>
             <div className="person">
@@ -139,10 +140,10 @@ function MergeButton({
   return (
     <>
       <button type="button" className="secondary" disabled={pending} onClick={() => mergeInto(first, second)}>
-        Merge into first
+        Keep “{first.title}” · {overlap.ticket.team_name}
       </button>
       <button type="button" className="secondary" disabled={pending} onClick={() => mergeInto(second, first)}>
-        Merge into second
+        Keep “{second.title}” · {overlap.other_ticket.team_name}
       </button>
     </>
   )
