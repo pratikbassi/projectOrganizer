@@ -3,7 +3,7 @@ import { Comments } from '@/components/Comments'
 import { Dialog } from '@/components/Dialog'
 import { MemberOptions, PriorityOptions, TeamOptions } from '@/components/BoardOptions'
 import { changedValues, confirmRemoval, ErrorMessage, Field, Form, SelectField, TextAreaField } from '@/components/Form'
-import { QueryState } from '@/components/QueryState'
+import { Loading, QueryState } from '@/components/QueryState'
 import { TicketLinks } from '@/components/TicketLinks'
 import { api } from '@/lib/api'
 import {
@@ -25,7 +25,7 @@ export function NewTicketDialog({ board, columnId, onClose }: DialogProps & { co
   const teamId = useDefaultTeamId(board)
 
   return (
-    <Dialog title="New ticket" onClose={onClose}>
+    <Dialog title="New ticket" className="ticket-dialog" onClose={onClose}>
       {(close) => (
         <QueryState query={participants}>
           {(members) => (
@@ -39,39 +39,50 @@ export function NewTicketDialog({ board, columnId, onClose }: DialogProps & { co
   )
 }
 
-export function TicketDialog({ board, ticketId, onClose }: DialogProps & { ticketId: number }) {
+export function TicketDialog({
+  board,
+  ticketId,
+  previewTitle,
+  onClose,
+}: DialogProps & { ticketId: number; previewTitle?: string }) {
   const participants = useParticipants(board.id)
   const ticket = useTicket(board.id, ticketId)
   const [editing, setEditing] = useState(false)
+  const error = participants.error ?? ticket.error
+  const ready = participants.data !== undefined && ticket.data !== undefined
 
   return (
-    <Dialog title={editing ? 'Edit ticket' : (ticket.data?.title ?? 'Ticket')} onClose={onClose}>
-      {(close) => (
-        <QueryState query={participants}>
-          {(members) => (
-            <QueryState query={ticket}>
-              {(details) =>
-                editing ? (
-                  <EditTicket
-                    board={board}
-                    members={members}
-                    ticket={details}
-                    onDone={close}
-                    onCancel={() => setEditing(false)}
-                  />
-                ) : (
-                  <TicketView
-                    board={board}
-                    members={members}
-                    ticket={details}
-                    onEdit={() => setEditing(true)}
-                  />
-                )
-              }
-            </QueryState>
-          )}
-        </QueryState>
-      )}
+    <Dialog
+      title={editing ? 'Edit ticket' : (ticket.data?.title ?? previewTitle ?? 'Ticket')}
+      className="ticket-dialog ticket-open"
+      onClose={onClose}
+    >
+      {(close) =>
+        error && !ready ? (
+          <ErrorMessage error={error} />
+        ) : !ready ? (
+          <Loading />
+        ) : (
+          <div className="loaded">
+            {editing ? (
+              <EditTicket
+                board={board}
+                members={participants.data}
+                ticket={ticket.data}
+                onDone={close}
+                onCancel={() => setEditing(false)}
+              />
+            ) : (
+              <TicketView
+                board={board}
+                members={participants.data}
+                ticket={ticket.data}
+                onEdit={() => setEditing(true)}
+              />
+            )}
+          </div>
+        )
+      }
     </Dialog>
   )
 }
@@ -89,11 +100,14 @@ function TicketView({ board, members, ticket, onEdit }: ViewProps) {
       {board.archived && <p className="muted">This project is archived. Restore it to make changes.</p>}
       {!board.archived && !board.can_edit && <p className="muted">You can view this project but not change it.</p>}
       <div className="ticket-view">
-        {ticket.description ? (
-          <p className="ticket-description">{ticket.description}</p>
-        ) : (
-          <p className="muted">No description.</p>
-        )}
+        <div className="ticket-description-block">
+          <h3 id="description-heading">Description</h3>
+          {ticket.description ? (
+            <p className="ticket-description">{ticket.description}</p>
+          ) : (
+            <p className="muted">No description.</p>
+          )}
+        </div>
         <dl className="ticket-meta">
           <div>
             <dt>Column</dt>
@@ -119,7 +133,7 @@ function TicketView({ board, members, ticket, onEdit }: ViewProps) {
           </div>
         </dl>
         {board.can_edit && (
-          <button type="button" onClick={onEdit}>
+          <button type="button" className="secondary" onClick={onEdit}>
             Edit
           </button>
         )}
@@ -171,7 +185,6 @@ function EditTicket({ board, members, ticket, onDone, onCancel }: EditProps) {
         </div>
       </fieldset>
       <TicketLinks projectId={board.id} ticketId={ticket.id} canEdit={board.can_edit} />
-      <Comments projectId={board.id} ticketId={ticket.id} canEdit={board.can_edit} />
     </>
   )
 }

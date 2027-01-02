@@ -6,7 +6,7 @@ import { ColumnDialog } from '@/components/ColumnDialog'
 import { Dialog } from '@/components/Dialog'
 import { changedValues, ErrorMessage, Form } from '@/components/Form'
 import { ProjectFields } from '@/components/Projects'
-import { QueryState } from '@/components/QueryState'
+import { Loading, QueryState } from '@/components/QueryState'
 import { ShareDialog } from '@/components/ShareDialog'
 import { useTeamContext } from '@/components/TeamLayout'
 import { TicketCard } from '@/components/TicketCard'
@@ -84,8 +84,12 @@ function BoardLoader({ board }: { board: Board }) {
         onChange={setFilters}
       />
       {tickets.error && !tickets.data && <ErrorMessage error={tickets.error} />}
-      {tickets.data && (
-        <BoardView key={board.id} board={board} page={tickets.data} applied={applied} />
+      {tickets.data ? (
+        <div className="loaded">
+          <BoardView key={board.id} board={board} page={tickets.data} applied={applied} />
+        </div>
+      ) : (
+        !tickets.error && <Loading />
       )}
     </>
   )
@@ -356,7 +360,12 @@ function BoardView({ board, page, applied }: { board: Board; page: TicketPage; a
         </div>
       )}
       {dialog && 'ticketId' in dialog && (
-        <TicketDialog board={board} ticketId={dialog.ticketId} onClose={closeDialog} />
+        <TicketDialog
+          board={board}
+          ticketId={dialog.ticketId}
+          previewTitle={tickets.find((ticket) => ticket.id === dialog.ticketId)?.title}
+          onClose={closeDialog}
+        />
       )}
       {dialog && 'newIn' in dialog && (
         <NewTicketDialog board={board} columnId={dialog.newIn} onClose={closeDialog} />

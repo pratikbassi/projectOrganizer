@@ -8,8 +8,10 @@
   --text: #1d2433;
   --muted: #5b6475;
   --border: #c9cfda;
+  --control-border: #6e7788;
   --surface: #fff;
   --background: #f4f6f9;
+  --inset: var(--background);
   --accent: #2456c7;
   --error: #b3261e;
   --tap: 2.75rem;
@@ -28,6 +30,16 @@
 
 html {
   overflow-x: clip;
+}
+
+html:has(dialog[open]),
+html:has(dialog[open]) body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+html:has(dialog[open]) {
+  scrollbar-gutter: stable;
 }
 
 body,
@@ -103,6 +115,11 @@ section:not(.column):not(.comments) {
   margin: 0 auto;
   padding: var(--page-pad);
   padding-bottom: calc(var(--page-pad) + env(safe-area-inset-bottom));
+}
+
+.page > *,
+.loaded {
+  min-width: 0;
 }
 
 .top-bar {
@@ -202,6 +219,12 @@ button {
   font: inherit;
 }
 
+input,
+select,
+textarea {
+  border-color: var(--control-border);
+}
+
 input[readonly] {
   background: var(--background);
 }
@@ -287,17 +310,21 @@ summary {
 }
 
 dialog {
-  position: relative;
+  position: fixed;
+  inset: 0;
   display: grid;
   grid-template-columns: 1fr auto;
   grid-template-rows: auto minmax(0, 1fr);
   width: min(40rem, calc(100vw - 2rem));
   max-height: calc(100dvh - 2rem);
+  margin: auto;
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   color: inherit;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(29 36 51 / 18%);
 }
 
 dialog::backdrop {
@@ -311,11 +338,114 @@ dialog > h2 {
   overflow-wrap: anywhere;
 }
 
+dialog.ticket-open {
+  interpolate-size: allow-keywords;
+  transition: height 0.25s ease;
+}
+
+dialog.ticket-open:has(> .dialog-body > .loading) {
+  height: min(26rem, calc(100dvh - 2rem));
+  min-height: min(26rem, calc(100dvh - 2rem));
+}
+
+dialog.ticket-dialog > h2 {
+  padding-top: 1.75rem;
+}
+
+dialog.ticket-dialog > .close {
+  margin-top: 1.35rem;
+}
+
+dialog.ticket-dialog > .dialog-body {
+  display: grid;
+}
+
+dialog:has(> .dialog-body > .loading) {
+  min-height: min(32rem, calc(100dvh - 2rem));
+}
+
+.loading {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.75rem;
+  min-height: 8rem;
+}
+
+.loading p {
+  margin: 0;
+}
+
+#root > .loading {
+  min-height: 100dvh;
+}
+
+.page .loading,
+.card .loading {
+  min-height: 16rem;
+}
+
+.page:has(.board-filters) > .loading {
+  min-height: min(28rem, 70dvh);
+}
+
+.card:has(.loading) {
+  min-height: 22rem;
+}
+
+.comments .loading {
+  min-height: 4.5rem;
+}
+
+.page dialog .loading {
+  min-height: 6.5rem;
+}
+
+dialog.ticket-open > .dialog-body > .loading {
+  min-height: 100%;
+}
+
+dialog.ticket-open > .dialog-body {
+  overflow: hidden;
+}
+
+dialog.ticket-open:not(:has(.loading)) > .dialog-body {
+  animation: ticket-scroll-ready 0s 0.3s forwards;
+}
+
+@keyframes ticket-scroll-ready {
+  to {
+    overflow: auto;
+  }
+}
+
+.loaded {
+  animation: loaded-in 0.22s ease;
+}
+
+@keyframes loaded-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
 dialog > .close {
   grid-column: 2;
   grid-row: 1;
   align-self: start;
-  margin: 1rem 1rem 0.75rem 0;
+  min-width: 2rem;
+  min-height: 2rem;
+  margin: 0.85rem 0.85rem 0.5rem 0;
+  padding: 0;
+  border: 0;
+  color: var(--muted);
+  background: transparent;
+  font-size: 1.5rem;
+  line-height: 1;
 }
 
 dialog > .dialog-body {
@@ -333,6 +463,14 @@ dialog h3 {
   display: grid;
   gap: 1rem;
   justify-items: start;
+}
+
+.ticket-description-block {
+  width: 100%;
+}
+
+.ticket-description-block h3 {
+  margin-top: 0;
 }
 
 .ticket-description {
@@ -426,14 +564,32 @@ dialog h3 {
 .board-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem 1rem;
+  gap: 1rem;
   align-items: end;
   width: 100%;
+  min-width: 0;
 }
 
 .board-filters .field {
-  flex: 1 1 8rem;
-  min-width: 8rem;
+  flex: 1 1 11rem;
+  min-width: 11rem;
+  max-width: 16rem;
+}
+
+.board-filters > .field {
+  flex-basis: 16rem;
+  min-width: min(100%, 16rem);
+  max-width: 22rem;
+}
+
+.board-filters input,
+.board-filters select {
+  width: 100%;
+  min-width: 0;
+}
+
+.board-filters .clear-filters {
+  flex: 0 0 auto;
 }
 
 .board-filters > p {
@@ -469,32 +625,40 @@ dialog h3 {
     border-top-color: var(--border);
     background: var(--accent);
   }
+
+  .loaded {
+    animation: none;
+  }
+
+  dialog.ticket-open {
+    transition: none;
+  }
+
+  dialog.ticket-open:not(:has(.loading)) > .dialog-body {
+    animation: none;
+    overflow: auto;
+  }
 }
 
-.filter-more {
-  display: flex;
-  flex: 1 1 20rem;
-  flex-wrap: wrap;
-  gap: 0.75rem 1rem;
-  align-items: end;
+.filter-more,
+.filter-fields {
+  display: contents;
 }
 
 .filter-toggle {
   display: none;
 }
 
-.filter-fields {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem 1rem;
-  align-items: end;
-}
-
 .comments {
   margin-top: 1.5rem;
-  padding: 0;
-  border: 0;
-  background: transparent;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--inset);
+}
+
+.comments h3 {
+  margin-top: 0;
 }
 
 .comment-list {
@@ -535,6 +699,7 @@ dialog h3 {
   align-items: start;
   width: 100%;
   max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
   padding-bottom: 0.25rem;
   scroll-snap-type: x proximity;
@@ -832,11 +997,15 @@ dialog h3 {
     width: 100%;
   }
 
-  dialog {
+  dialog,
+  dialog.ticket-open,
+  dialog.ticket-open:has(> .dialog-body > .loading),
+  dialog:has(> .dialog-body > .loading) {
     width: 100vw;
     max-width: 100vw;
     height: 100dvh;
     max-height: 100dvh;
+    min-height: 100dvh;
     margin: 0;
     border: 0;
     border-radius: 0;
@@ -854,8 +1023,16 @@ dialog h3 {
     padding: calc(1rem + env(safe-area-inset-top)) 0.75rem 0.75rem calc(1rem + env(safe-area-inset-left));
   }
 
+  dialog.ticket-dialog > h2 {
+    padding-top: calc(1.5rem + env(safe-area-inset-top));
+  }
+
   dialog > .close {
-    margin: calc(0.75rem + env(safe-area-inset-top)) calc(0.75rem + env(safe-area-inset-right)) 0.75rem 0;
+    margin: calc(0.6rem + env(safe-area-inset-top)) calc(0.6rem + env(safe-area-inset-right)) 0.5rem 0;
+  }
+
+  dialog.ticket-dialog > .close {
+    margin-top: calc(1.1rem + env(safe-area-inset-top));
   }
 
   dialog > .dialog-body {
@@ -863,8 +1040,10 @@ dialog h3 {
       calc(1rem + env(safe-area-inset-left));
   }
 
-  .board-filters .field {
+  .board-filters .field,
+  .board-filters > .field {
     min-width: 0;
+    max-width: none;
     flex: 1 1 100%;
   }
 
